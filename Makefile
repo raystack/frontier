@@ -4,7 +4,7 @@ TAG := $(shell git rev-list --tags --max-count=1)
 VERSION := $(shell git describe --tags ${TAG})
 .PHONY: build check fmt lint test test-race vet test-cover-html help install proto admin-app compose-up-dev
 .DEFAULT_GOAL := build
-PROTON_COMMIT := "d03e73fc860cb189a578abd9c31283066c5aaaca"
+PROTON_COMMIT := "e0e28b44a46b95a36696e2f0687dc20ecc012277"
 
 admin-app:
 	@echo " > generating admin build"
