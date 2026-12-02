@@ -171,6 +171,14 @@ export function TokensView() {
   const usedPercent = isPostpaid
     ? Number((usedTokens * BigInt(100)) / creditLimit)
     : 0;
+  // the backend refuses usage that takes the balance below credit_min, so
+  // nothing more can be spent once the available limit is 0 or less
+  const isCreditLimitReached = isPostpaid && availableTokens <= BigInt(0);
+  const usageMessage = isCreditLimitReached
+    ? "You've reached your credit limit. To continue using the platform, please clear your pending invoice or add more tokens."
+    : usedPercent > 0
+    ? `You’ve consumed ${usedPercent}% of your credit limit.`
+    : null;
 
   const formatNumber = (value: bigint) =>
     getFormattedNumberString(value, config?.locale);
@@ -186,7 +194,7 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {!isLoading && usedPercent > 0 ? (
+      {!isLoading && usageMessage ? (
         <Callout
           type="accent"
           highContrast
@@ -200,7 +208,7 @@ export function TokensView() {
           }
           className={styles.callout}
         >
-          You’ve consumed {usedPercent}% of your credit limit.
+          {usageMessage}
         </Callout>
       ) : null}
 
