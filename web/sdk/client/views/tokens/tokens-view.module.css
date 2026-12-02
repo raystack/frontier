@@ -2,6 +2,12 @@
   padding: var(--rs-space-5);
   border-radius: var(--rs-radius-2);
   border: 0.5px solid var(--rs-color-border-base-secondary);
+  background: var(--rs-color-background-base-primary);
+}
+
+.balanceHeader {
+  padding-bottom: var(--rs-space-6);
+  border-bottom: 0.5px solid var(--rs-color-border-base-primary);
 }
 
 .coinIcon {

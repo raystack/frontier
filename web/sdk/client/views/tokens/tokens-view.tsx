@@ -16,11 +16,7 @@ import {
 } from '@raystack/apsara';
 import type { DataTableQuery, DataTableSort } from '@raystack/apsara';
 import { FilterIcon } from '@raystack/apsara/icons';
-import {
-  InfoCircledIcon,
-  PlusIcon,
-  ExclamationTriangleIcon
-} from '@radix-ui/react-icons';
+import { PlusIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons';
 import { useInfiniteQuery } from '@connectrpc/connect-query';
 import { FrontierServiceQueries } from '@raystack/proton/frontier';
 import { useDebouncedValue } from '~hooks';
@@ -37,6 +33,7 @@ import { transformDataTableQueryToRQLRequest } from '~/client/utils/transform-qu
 import { ViewContainer } from '~/client/components/view-container';
 import { ViewHeader } from '~/client/components/view-header';
 import coin from '~/client/assets/coin.svg';
+import infoFilled from '~/client/assets/info-filled.svg';
 import { getColumns } from './components/columns';
 import { AddTokensDialog } from './components/add-tokens-dialog';
 import styles from './tokens-view.module.css';
@@ -163,13 +160,20 @@ export function TokensView() {
     [config.dateFormat]
   );
 
-  const formattedBalance = getFormattedNumberString(
-    tokenBalance,
-    config?.locale
-  );
+  // a postpaid org has a negative credit_min: its balance may go down to it,
+  // so the tokens it can still spend are the balance plus the credit limit
+  const creditMin = billingDetails?.creditMin ?? BigInt(0);
+  const isPostpaid = creditMin < BigInt(0);
+  const creditLimit = -creditMin;
+  const availableTokens = isPostpaid ? tokenBalance - creditMin : tokenBalance;
+  // tokens spent on credit and not yet paid back through an invoice
+  const usedTokens = tokenBalance < BigInt(0) ? -tokenBalance : BigInt(0);
+  const usedPercent = isPostpaid
+    ? Number((usedTokens * BigInt(100)) / creditLimit)
+    : 0;
 
-  const isPostpaid =
-    billingDetails?.creditMin && billingDetails.creditMin < BigInt(0);
+  const formatNumber = (value: bigint) =>
+    getFormattedNumberString(value, config?.locale);
 
   const billingSupportEmail = config.billing?.supportEmail;
   const description = billingSupportEmail
@@ -182,57 +186,88 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {isPostpaid && isAllowed ? (
+      {!isLoading && usedPercent > 0 ? (
         <Callout
           type="accent"
-          icon={<InfoCircledIcon />}
+          highContrast
+          icon={
+            <Image
+              src={infoFilled as unknown as string}
+              alt=""
+              width={16}
+              height={16}
+            />
+          }
           className={styles.callout}
         >
-          You can now add tokens anytime to reduce next month&apos;s invoice.
-          But this won&apos;t settle any existing or overdue invoices.
+          You’ve consumed {usedPercent}% of your credit limit.
         </Callout>
       ) : null}
 
-      <Flex className={styles.balancePanel} justify="between" align="center">
-        <Flex gap={4} align="center">
-          <Image
-            src={coin as unknown as string}
-            alt="coin"
-            className={styles.coinIcon}
-          />
-          <Flex direction="column" gap={2}>
-            <Text size="mini" weight="medium" variant="secondary">
-              Available tokens
-            </Text>
-            {isLoading ? (
-              <Skeleton height="28px" width="120px" />
-            ) : (
-              <Headline size="t2">{formattedBalance}</Headline>
-            )}
+      <Flex className={styles.balancePanel} direction="column" gap={5}>
+        <Flex
+          className={isPostpaid ? styles.balanceHeader : undefined}
+          justify="between"
+          align="start"
+        >
+          <Flex gap={4} align="center">
+            <Image
+              src={coin as unknown as string}
+              alt="coin"
+              className={styles.coinIcon}
+            />
+            <Flex direction="column" gap={2}>
+              <Text size="mini" weight="medium" variant="secondary">
+                {isPostpaid ? 'Available Limit' : 'Available tokens'}
+              </Text>
+              {isLoading ? (
+                <Skeleton height="28px" width="120px" />
+              ) : (
+                <Headline size="t2" weight="medium">
+                  {formatNumber(availableTokens)}
+                </Headline>
+              )}
+            </Flex>
           </Flex>
+          {isLoading ? (
+            <Skeleton height="28px" width="100px" />
+          ) : (
+            <Tooltip>
+              <Tooltip.Trigger disabled={isAllowed} render={<span />}>
+                <Button
+                  variant="outline"
+                  color="neutral"
+                  size="small"
+                  leadingIcon={<PlusIcon />}
+                  onClick={() => addTokensDialogHandle.open(null)}
+                  disabled={disableAddTokensBtn}
+                  data-test-id="frontier-sdk-add-tokens-btn"
+                >
+                  Add tokens
+                </Button>
+              </Tooltip.Trigger>
+              {!isAllowed && (
+                <Tooltip.Content>{AuthTooltipMessage}</Tooltip.Content>
+              )}
+            </Tooltip>
+          )}
         </Flex>
-        {isLoading ? (
-          <Skeleton height="28px" width="100px" />
-        ) : (
-          <Tooltip>
-            <Tooltip.Trigger disabled={isAllowed} render={<span />}>
-              <Button
-                variant="outline"
-                color="neutral"
-                size="small"
-                leadingIcon={<PlusIcon />}
-                onClick={() => addTokensDialogHandle.open(null)}
-                disabled={disableAddTokensBtn}
-                data-test-id="frontier-sdk-add-tokens-btn"
-              >
-                Add tokens
-              </Button>
-            </Tooltip.Trigger>
-            {!isAllowed && (
-              <Tooltip.Content>{AuthTooltipMessage}</Tooltip.Content>
-            )}
-          </Tooltip>
-        )}
+        {isPostpaid ? (
+          <Flex gap={7}>
+            <Flex gap={3} align="center">
+              <Text size="micro" variant="tertiary">
+                Credit limit
+              </Text>
+              <Text size="micro">{formatNumber(creditLimit)}</Text>
+            </Flex>
+            <Flex gap={3} align="center">
+              <Text size="micro" variant="tertiary">
+                Used token
+              </Text>
+              <Text size="micro">{formatNumber(usedTokens)}</Text>
+            </Flex>
+          </Flex>
+        ) : null}
       </Flex>
 
       <DataTable
