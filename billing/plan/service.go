@@ -275,10 +275,6 @@ func (s Service) UpsertPlans(ctx context.Context, planFile File) error {
 			return err
 		}
 		featureOb.ProductIDs = productIDs
-		// UpdateFeature, not UpsertFeature: this loop converges the stored set
-		// to exactly what the plan file states, including removing the feature
-		// from products that no longer list it, while an upsert only ever adds
-		// product links.
 		if _, err = s.productService.UpdateFeature(ctx, featureOb); err != nil {
 			return err
 		}
