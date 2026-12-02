@@ -61,6 +61,74 @@ func TestDialerImpl_DialAndSend_SilentServer(t *testing.T) {
 	}
 }
 
+// Same silent server, but with SSL on: the deadline set at dial time also
+// has to cover the TLS handshake, which runs before the greeting is read
+// on the port 465 path.
+func TestDialerImpl_DialAndSend_SilentServerSSL(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err == nil {
+			accepted <- conn // held open and never written to
+		}
+	}()
+
+	addr := listener.Addr().(*net.TCPAddr)
+	impl := NewDialerImpl(addr.IP.String(), addr.Port, "", "", true, nil, mail.NoStartTLS)
+	impl.dialer.SSL = true
+	impl.dialer.Timeout = 500 * time.Millisecond
+
+	done := make(chan error, 1)
+	go func() {
+		done <- impl.DialAndSend(greetingTestMessage())
+	}()
+
+	select {
+	case err := <-done:
+		require.Error(t, err)
+		require.True(t, os.IsTimeout(err), "expected a timeout error, got: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("DialAndSend still blocked after 10s: no deadline on the TLS handshake")
+	}
+
+	select {
+	case conn := <-accepted:
+		conn.Close()
+	default:
+	}
+}
+
+// A timeout of zero keeps the library's unbounded behaviour: no deadline
+// is forced at dial time and a send against a cooperative server still
+// completes.
+func TestDialerImpl_DialAndSend_CooperativeServerZeroTimeout(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+
+	go serveFakeSMTP(listener)
+
+	addr := listener.Addr().(*net.TCPAddr)
+	impl := NewDialerImpl(addr.IP.String(), addr.Port, "", "", true, nil, mail.NoStartTLS)
+	impl.dialer.Timeout = 0
+
+	done := make(chan error, 1)
+	go func() {
+		done <- impl.DialAndSend(greetingTestMessage())
+	}()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("DialAndSend did not complete against a cooperative server with Timeout = 0")
+	}
+}
+
 // A server that answers normally must still complete the send: the
 // greeting deadline must not break regular delivery.
 func TestDialerImpl_DialAndSend_CooperativeServer(t *testing.T) {

@@ -52,7 +52,7 @@ func installGreetingDeadline() {
 		dial := mail.NetDialTimeout
 		mail.NetDialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
 			conn, err := dial(network, addr, timeout)
-			if err != nil || timeout <= 0 {
+			if err != nil || conn == nil || timeout <= 0 {
 				return conn, err
 			}
 			if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
