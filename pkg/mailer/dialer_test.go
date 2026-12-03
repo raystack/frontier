@@ -21,9 +21,6 @@ func greetingTestMessage() *mail.Message {
 	return msg
 }
 
-// A server that accepts the connection but never sends its greeting must
-// make the send fail with a timeout instead of blocking forever: mail.v2
-// reads the greeting before it sets any connection deadline.
 func TestDialerImpl_DialAndSend_SilentServer(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -61,9 +58,6 @@ func TestDialerImpl_DialAndSend_SilentServer(t *testing.T) {
 	}
 }
 
-// Same silent server, but with SSL on: the deadline set at dial time also
-// has to cover the TLS handshake, which runs before the greeting is read
-// on the port 465 path.
 func TestDialerImpl_DialAndSend_SilentServerSSL(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -102,9 +96,6 @@ func TestDialerImpl_DialAndSend_SilentServerSSL(t *testing.T) {
 	}
 }
 
-// A timeout of zero keeps the library's unbounded behaviour: no deadline
-// is forced at dial time and a send against a cooperative server still
-// completes.
 func TestDialerImpl_DialAndSend_CooperativeServerZeroTimeout(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -129,8 +120,6 @@ func TestDialerImpl_DialAndSend_CooperativeServerZeroTimeout(t *testing.T) {
 	}
 }
 
-// A server that answers normally must still complete the send: the
-// greeting deadline must not break regular delivery.
 func TestDialerImpl_DialAndSend_CooperativeServer(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -154,7 +143,6 @@ func TestDialerImpl_DialAndSend_CooperativeServer(t *testing.T) {
 	}
 }
 
-// serveFakeSMTP speaks just enough SMTP for one successful delivery.
 func serveFakeSMTP(listener net.Listener) {
 	conn, err := listener.Accept()
 	if err != nil {

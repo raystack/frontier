@@ -35,18 +35,6 @@ type DialerImpl struct {
 
 var greetingDeadlineOnce sync.Once
 
-// installGreetingDeadline wraps the mail library's dial hook so that a
-// deadline is in force from the moment a connection opens.
-//
-// mail.v2 reads the server greeting inside Dial before it sets the
-// connection deadline from Dialer.Timeout, so a server that accepts the
-// connection but never sends a greeting blocks that read forever. Setting
-// the deadline inside the dial hook covers the greeting read too; the
-// library re-arms the same deadline once the greeting arrives, so the
-// rest of the session behaves as before. The deadline is derived from
-// the timeout the library passes to the hook for each dial, so every
-// dialer keeps its own Timeout, and a timeout of zero keeps the
-// library's unbounded behaviour.
 func installGreetingDeadline() {
 	greetingDeadlineOnce.Do(func() {
 		dial := mail.NetDialTimeout
