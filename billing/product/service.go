@@ -587,12 +587,7 @@ func (s *Service) UpsertFeature(ctx context.Context, feature Feature) (Feature, 
 		return s.featureRepository.Create(ctx, feature)
 	}
 
-	// An upsert only ever adds product links: the stored set is unioned with
-	// the incoming one, so creating a product or a feature never unlinks the
-	// feature from the other products it already belongs to. Shrinking the
-	// set is a deliberate act and goes through UpdateFeature or
-	// RemoveFeatureFromProduct.
-	existingFeature.ProductIDs = utils.Deduplicate(append(existingFeature.ProductIDs, feature.ProductIDs...))
+	existingFeature.ProductIDs = unionProductIDs(existingFeature.ProductIDs, feature.ProductIDs)
 	if len(feature.Title) > 0 {
 		existingFeature.Title = feature.Title
 	}
@@ -600,6 +595,12 @@ func (s *Service) UpsertFeature(ctx context.Context, feature Feature) (Feature, 
 		existingFeature.Metadata = feature.Metadata
 	}
 	return s.featureRepository.UpdateByName(ctx, existingFeature)
+}
+
+// unionProductIDs merges incoming product ids into the stored set,
+// keeping stored order and dropping duplicates.
+func unionProductIDs(stored, incoming []string) []string {
+	return utils.Deduplicate(append(stored, incoming...))
 }
 
 func (s *Service) UpdateFeature(ctx context.Context, feature Feature) (Feature, error) {
