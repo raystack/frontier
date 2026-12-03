@@ -33,7 +33,7 @@ import { transformDataTableQueryToRQLRequest } from '~/client/utils/transform-qu
 import { ViewContainer } from '~/client/components/view-container';
 import { ViewHeader } from '~/client/components/view-header';
 import coin from '~/client/assets/coin.svg';
-import infoFilled from '~/client/assets/info-filled.svg';
+import { InfoFilledIcon } from '~/client/assets/icons/InfoFilledIcon';
 import { getColumns } from './components/columns';
 import { AddTokensDialog } from './components/add-tokens-dialog';
 import styles from './tokens-view.module.css';
@@ -160,12 +160,13 @@ export function TokensView() {
     [config.dateFormat]
   );
 
-  // a postpaid org has a negative credit_min: its balance may go down to it,
-  // so the tokens it can still spend are the balance plus the credit limit
+  // the backend lets the balance go down to credit_min, so the tokens left to
+  // spend are the balance minus credit_min. credit_min is 0 for a prepaid org
+  // and negative for a postpaid org.
   const creditMin = billingDetails?.creditMin ?? BigInt(0);
   const isPostpaid = creditMin < BigInt(0);
   const creditLimit = -creditMin;
-  const availableTokens = isPostpaid ? tokenBalance - creditMin : tokenBalance;
+  const availableTokens = tokenBalance - creditMin;
   // tokens spent on credit and not yet paid back through an invoice
   const usedTokens = tokenBalance < BigInt(0) ? -tokenBalance : BigInt(0);
   const usedPercent = isPostpaid
@@ -175,7 +176,7 @@ export function TokensView() {
   // nothing more can be spent once the available limit is 0 or less
   const isCreditLimitReached = isPostpaid && availableTokens <= BigInt(0);
   const usageMessage = isCreditLimitReached
-    ? "You've reached your credit limit. To continue using the platform, please clear your pending invoice or add more tokens."
+    ? 'You’ve reached your credit limit. To continue using the platform, please clear your pending invoice or add more tokens.'
     : usedPercent > 0
     ? `You’ve consumed ${usedPercent}% of your credit limit.`
     : null;
@@ -194,18 +195,11 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {!isLoading && usageMessage ? (
+      {!isLoading && isAllowed && usageMessage ? (
         <Callout
           type="accent"
           highContrast
-          icon={
-            <Image
-              src={infoFilled as unknown as string}
-              alt=""
-              width={16}
-              height={16}
-            />
-          }
+          icon={<InfoFilledIcon />}
           className={styles.callout}
         >
           {usageMessage}
