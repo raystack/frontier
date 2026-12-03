@@ -717,7 +717,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				Offset: 10,
 				Limit:  20,
 			},
-			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."id" = $1) AND (CAST("users"."state" AS TEXT) ILIKE $2) AND ((CAST("users"."email" AS TEXT) IS NULL) OR (CAST("users"."email" AS TEXT) = $3)) AND ((CAST("id" AS TEXT) ILIKE $4) OR ("title" ILIKE $5) OR ("name" ILIKE $6) OR ("state" ILIKE $7))) ORDER BY "name" ASC, "created_at" DESC LIMIT $8 OFFSET $9`,
+			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."id" = $1) AND (CAST("users"."state" AS TEXT) ILIKE $2) AND ((CAST("users"."email" AS TEXT) IS NULL) OR (CAST("users"."email" AS TEXT) = $3)) AND ((CAST("id" AS TEXT) ILIKE $4) OR ("title" ILIKE $5) OR ("name" ILIKE $6) OR ("state" ILIKE $7))) ORDER BY "users"."name" ASC, "users"."created_at" DESC LIMIT $8 OFFSET $9`,
 			wantParams: []any{int64(123), "%active%", "", "%john%", "%john%", "%john%", "%john%", int64(20), int64(10)},
 		},
 		{
@@ -744,12 +744,36 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				Offset: 5,
 				Limit:  15,
 			},
-			wantSQL: `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" = $1)) ORDER BY "state" ASC, "name" ASC LIMIT $2 OFFSET $3`,
+			wantSQL: `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" = $1)) ORDER BY "state" ASC, "users"."name" ASC LIMIT $2 OFFSET $3`,
 			wantParams: []any{
 				"active",
 				int64(15),
 				int64(5),
 			},
+		},
+		{
+			name: "display_name filters and sorts on the title, or the name when the title is empty",
+			rqlQuery: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "display_name", Operator: "ilike", Value: "%roh%"},
+				},
+				Sort: []rql.Sort{
+					{Name: "display_name", Order: "asc"},
+				},
+				Limit: 10,
+			},
+			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND (CAST(COALESCE(NULLIF("users"."title", ''), "users"."name") AS TEXT) ILIKE $1)) ORDER BY COALESCE(NULLIF("users"."title", ''), "users"."name") ASC LIMIT $2`,
+			wantParams: []any{"%roh%", int64(10)},
+		},
+		{
+			name: "an unsupported operator is an error",
+			rqlQuery: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "title", Operator: "regex", Value: "roh"},
+				},
+				Limit: 10,
+			},
+			wantErr: true,
 		},
 	}
 
@@ -949,4 +973,73 @@ func (s *UserRepositoryTestSuite) TestSearchFiltersByID() {
 			s.Assert().ElementsMatch(tc.ExpectedIDs, gotIDs)
 		})
 	}
+}
+
+func (s *UserRepositoryTestSuite) TestSearchByDisplayName() {
+	titled, untitled := s.users[0], s.users[1]
+	_, err := s.client.ExecContext(s.ctx, "UPDATE users SET title = 'abc' WHERE id = $1", titled.ID)
+	s.Require().NoError(err)
+	_, err = s.client.ExecContext(s.ctx, "UPDATE users SET title = '' WHERE id = $1", untitled.ID)
+	s.Require().NoError(err)
+
+	searchIDs := func(query *rql.Query) []string {
+		query.Limit = 50
+		got, err := s.repository.Search(s.ctx, query)
+		s.Require().NoError(err)
+		var ids []string
+		for _, u := range got.Users {
+			ids = append(ids, u.ID)
+		}
+		return ids
+	}
+
+	filterCases := []struct {
+		Description string
+		Filter      rql.Filter
+		ExpectedIDs []string
+	}{
+		{
+			Description: "ilike matches the name of a user without a title",
+			Filter:      rql.Filter{Name: "display_name", Operator: "ilike", Value: "%dee_slug%"},
+			ExpectedIDs: []string{untitled.ID},
+		},
+		{
+			Description: "like matches the name of a user without a title",
+			Filter:      rql.Filter{Name: "display_name", Operator: "like", Value: "dee_slug"},
+			ExpectedIDs: []string{untitled.ID},
+		},
+		{
+			Description: "ilike matches the title of a user with one",
+			Filter:      rql.Filter{Name: "display_name", Operator: "ilike", Value: "%abc%"},
+			ExpectedIDs: []string{titled.ID},
+		},
+		{
+			Description: "eq matches the title of a user with one",
+			Filter:      rql.Filter{Name: "display_name", Operator: "eq", Value: "abc"},
+			ExpectedIDs: []string{titled.ID},
+		},
+		{
+			Description: "notempty matches every user",
+			Filter:      rql.Filter{Name: "display_name", Operator: "notempty"},
+			ExpectedIDs: []string{titled.ID, untitled.ID},
+		},
+		{
+			Description: "title still checks only the title",
+			Filter:      rql.Filter{Name: "title", Operator: "ilike", Value: "%dee_slug%"},
+		},
+	}
+
+	for _, tc := range filterCases {
+		s.Run(tc.Description, func() {
+			got := searchIDs(&rql.Query{Filters: []rql.Filter{tc.Filter}})
+			s.Assert().ElementsMatch(tc.ExpectedIDs, got)
+		})
+	}
+
+	s.Run("sort orders by the title, or the name when the title is empty", func() {
+		s.Assert().Equal([]string{titled.ID, untitled.ID},
+			searchIDs(&rql.Query{Sort: []rql.Sort{{Name: "display_name", Order: "asc"}}}))
+		s.Assert().Equal([]string{untitled.ID, titled.ID},
+			searchIDs(&rql.Query{Sort: []rql.Sort{{Name: "display_name", Order: "desc"}}}))
+	})
 }

@@ -710,7 +710,10 @@ func (r UserRepository) PrepareDataQuery(input *rql.Query) (string, []any, error
 	query := r.buildBaseQuery()
 
 	for _, filter := range input.Filters {
-		query = r.addFilter(query, filter)
+		var err error
+		if query, err = r.addFilter(query, filter); err != nil {
+			return "", nil, err
+		}
 	}
 
 	if input.Search != "" {
@@ -738,30 +741,43 @@ func (r UserRepository) buildBaseQuery() *goqu.SelectDataset {
 	)
 }
 
-func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) *goqu.SelectDataset {
-	field := TABLE_USERS + "." + filter.Name
-	asText := goqu.Cast(goqu.I(field), "TEXT")
+func userField(name string) searchField {
+	if field, ok := userComputedFields[name]; ok {
+		return field
+	}
+	return goqu.I(TABLE_USERS + "." + name)
+}
+
+func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) (*goqu.SelectDataset, error) {
+	field := userField(filter.Name)
+	asText := goqu.Cast(field, "TEXT")
 
 	switch filter.Operator {
 	case "empty":
-		return query.Where(goqu.Or(asText.IsNull(), asText.Eq("")))
+		return query.Where(goqu.Or(asText.IsNull(), asText.Eq(""))), nil
 	case "notempty":
-		return query.Where(goqu.And(asText.IsNotNull(), asText.Neq("")))
-	case "in", "notin":
-		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: strings.Split(filter.Value.(string), ",")}})
+		return query.Where(goqu.And(asText.IsNotNull(), asText.Neq(""))), nil
+	case "in":
+		return query.Where(field.In(strings.Split(filter.Value.(string), ","))), nil
+	case "notin":
+		return query.Where(field.NotIn(strings.Split(filter.Value.(string), ","))), nil
 	case "like":
 		value := "%" + filter.Value.(string) + "%"
-		return query.Where(asText.ILike(value))
+		return query.Where(asText.ILike(value)), nil
 	case "notlike":
 		value := "%" + filter.Value.(string) + "%"
-		return query.Where(asText.NotILike(value))
+		return query.Where(asText.NotILike(value)), nil
 	case "ilike":
-		return query.Where(asText.ILike(filter.Value))
+		return query.Where(asText.ILike(filter.Value)), nil
 	case "notilike":
-		return query.Where(asText.NotILike(filter.Value))
-	default:
-		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: filter.Value}})
+		return query.Where(asText.NotILike(filter.Value)), nil
 	}
+
+	condition, ok := compare(field, filter.Operator, filter.Value)
+	if !ok {
+		return nil, wrapBadOperatorError(filter.Operator, filter.Name)
+	}
+	return query.Where(condition), nil
 }
 
 func (r UserRepository) addSearch(query *goqu.SelectDataset, search string) *goqu.SelectDataset {
@@ -777,7 +793,7 @@ func (r UserRepository) addSearch(query *goqu.SelectDataset, search string) *goq
 }
 
 func (r UserRepository) addSort(query *goqu.SelectDataset, input *rql.Query) (*goqu.SelectDataset, error) {
-	allowedSortFields := []string{COLUMN_TITLE, COLUMN_NAME, COLUMN_STATE, COLUMN_CREATED_AT, COLUMN_UPDATED_AT}
+	allowedSortFields := []string{COLUMN_TITLE, COLUMN_NAME, COLUMN_DISPLAY_NAME, COLUMN_STATE, COLUMN_CREATED_AT, COLUMN_UPDATED_AT}
 
 	// If groupBy is present, sort by that field first
 	if len(input.GroupBy) > 0 {
@@ -791,9 +807,9 @@ func (r UserRepository) addSort(query *goqu.SelectDataset, input *rql.Query) (*g
 
 		switch sort.Order {
 		case "asc":
-			query = query.OrderAppend(goqu.I(sort.Name).Asc())
+			query = query.OrderAppend(userField(sort.Name).Asc())
 		case "desc":
-			query = query.OrderAppend(goqu.I(sort.Name).Desc())
+			query = query.OrderAppend(userField(sort.Name).Desc())
 		}
 	}
 
@@ -810,7 +826,10 @@ func (r UserRepository) PrepareGroupByQuery(input *rql.Query) (string, []any, er
 
 	// Apply the same filters as the main query
 	for _, filter := range input.Filters {
-		query = r.addFilter(query, filter)
+		var err error
+		if query, err = r.addFilter(query, filter); err != nil {
+			return "", nil, err
+		}
 	}
 
 	// Apply the same search as the main query

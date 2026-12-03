@@ -61,8 +61,8 @@ export const getColumns = ({
         header: styles["name-column"],
       },
       cell: ({ row }) => {
-        const nameInitial =
-          row.original.title?.[0] || row?.original?.email?.[0];
+        const name = row.original.title || row.original.name;
+        const nameInitial = name?.[0] || row?.original?.email?.[0];
         const avatarColor = getAvatarColor(row?.original?.id || "");
         return (
           <Flex gap={4} align="center">
@@ -71,7 +71,7 @@ export const getColumns = ({
               fallback={nameInitial}
               color={avatarColor}
             />
-            <Text>{row.original.title || "-"}</Text>
+            <Text>{name || "-"}</Text>
           </Flex>
         );
       },
