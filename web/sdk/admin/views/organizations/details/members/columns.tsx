@@ -63,12 +63,14 @@ export const getColumns = ({
       },
       cell: ({ row }) => {
         const name = getUserName(row.original);
+        const nameInitial =
+          row.original.title?.[0] || row?.original?.email?.[0];
         const avatarColor = getAvatarColor(row?.original?.id || "");
         return (
           <Flex gap={4} align="center">
             <Avatar
               src={row.original.avatar}
-              fallback={name[0]?.toUpperCase()}
+              fallback={nameInitial}
               color={avatarColor}
             />
             <Text>{name || "-"}</Text>
