@@ -702,12 +702,12 @@ func (h *ConnectHandler) SearchUsers(ctx context.Context, request *connect.Reque
 	errorLogger := NewErrorLogger()
 	var users []*frontierv1beta1.User
 
-	rqlQuery, err := utils.TransformProtoToRQL(request.Msg.GetQuery(), user.User{})
+	rqlQuery, err := utils.TransformProtoToRQL(request.Msg.GetQuery(), user.SearchFields{})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to read rql query: %v", err))
 	}
 
-	err = rql.ValidateQuery(rqlQuery, user.User{})
+	err = rql.ValidateQuery(rqlQuery, user.SearchFields{})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to validate rql query: %v", err))
 	}

@@ -27,7 +27,7 @@ func TestOrgUsersRepository_PrepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 0,
 			},
-			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $4`,
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $4`,
 			wantParams: []any{"org123", "app/organization", "app/user", int64(10)},
 		},
 		{
@@ -44,7 +44,7 @@ func TestOrgUsersRepository_PrepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 0,
 			},
-			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ("users"."email" = $4)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $5`,
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ("users"."email" = $4)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $5`,
 			wantParams: []any{"org123", "app/organization", "app/user", "test@example.com", int64(10)},
 		},
 		{
@@ -61,7 +61,7 @@ func TestOrgUsersRepository_PrepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 0,
 			},
-			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND EXISTS (SELECT 1 FROM "policies" INNER JOIN "roles" ON ("roles"."id" = "policies"."role_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."principal_id" = "users"."id") AND ("policies"."resource_id" = $4) AND ("policies"."resource_type" = $5) AND ("roles"."name" = $6) AND ("roles"."deleted_at" IS NULL)) LIMIT $7)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $8`,
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND EXISTS (SELECT 1 FROM "policies" INNER JOIN "roles" ON ("roles"."id" = "policies"."role_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."principal_id" = "users"."id") AND ("policies"."resource_id" = $4) AND ("policies"."resource_type" = $5) AND ("roles"."name" = $6) AND ("roles"."deleted_at" IS NULL)) LIMIT $7)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $8`,
 			wantParams: []any{"org123", "app/organization", "app/user", "org123", "app/organization", "admin", int64(1), int64(10)},
 		},
 		{
@@ -72,7 +72,7 @@ func TestOrgUsersRepository_PrepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 0,
 			},
-			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ((CAST("users"."name" AS TEXT) ILIKE $4) OR (CAST("users"."title" AS TEXT) ILIKE $5) OR (CAST("users"."email" AS TEXT) ILIKE $6) OR (CAST("users"."state" AS TEXT) ILIKE $7))) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $8`,
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ((CAST("users"."name" AS TEXT) ILIKE $4) OR (CAST("users"."title" AS TEXT) ILIKE $5) OR (CAST("users"."email" AS TEXT) ILIKE $6) OR (CAST("users"."state" AS TEXT) ILIKE $7))) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" LIMIT $8`,
 			wantParams: []any{"org123", "app/organization", "app/user", "%john%", "%john%", "%john%", "%john%", int64(10)},
 		},
 		{
@@ -86,8 +86,24 @@ func TestOrgUsersRepository_PrepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 0,
 			},
-			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" ORDER BY "name" ASC, "email" DESC LIMIT $4`,
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" ORDER BY "name" ASC, "email" DESC LIMIT $4`,
 			wantParams: []any{"org123", "app/organization", "app/user", int64(10)},
+		},
+		{
+			name:  "query with display_name filter and sort",
+			orgID: "org123",
+			rqlQuery: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "display_name", Operator: "ilike", Value: "%roh%"},
+				},
+				Sort: []rql.Sort{
+					{Name: "display_name", Order: "asc"},
+				},
+				Limit:  10,
+				Offset: 0,
+			},
+			wantSQL:    `SELECT "policies"."resource_id" AS "org_id", "users"."id" AS "id", "users"."name" AS "name", "users"."title" AS "title", COALESCE(NULLIF("users"."title", ''), "users"."name") AS "display_name", "users"."email" AS "email", "users"."state" AS "state", "users"."avatar" AS "avatar", MIN("policies"."created_at") AS "org_joined_at", ARRAY_AGG("roles"."name") FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_names", ARRAY_AGG(COALESCE("roles"."title", '')) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_titles", ARRAY_AGG(CAST("roles"."id" AS TEXT)) FILTER (WHERE "roles"."id" IS NOT NULL) AS "role_ids" FROM "policies" INNER JOIN "users" ON ("users"."id" = "policies"."principal_id") LEFT JOIN "roles" ON ("roles"."id" = "policies"."role_id") INNER JOIN "organizations" ON ("organizations"."id" = "policies"."resource_id") WHERE (("policies"."deleted_at" IS NULL) AND ("policies"."resource_id" = $1) AND ("policies"."resource_type" = $2) AND ("policies"."principal_type" = $3) AND ("users"."deleted_at" IS NULL) AND ("roles"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND (CAST(COALESCE(NULLIF("users"."title", ''), "users"."name") AS TEXT) ILIKE $4)) GROUP BY "policies"."resource_id", "users"."id", "users"."name", "users"."title", "users"."email", "users"."state", "users"."created_at", "users"."updated_at" ORDER BY "display_name" ASC LIMIT $5`,
+			wantParams: []any{"org123", "app/organization", "app/user", "%roh%", int64(10)},
 		},
 	}
 
@@ -194,6 +210,25 @@ func TestOrgUsersRepository_BuildNonRoleFilterCondition(t *testing.T) {
 			},
 			wantSQL:  `("policies"."created_at" >= $1)`,
 			wantArgs: []any{"2024-01-01T00:00:00Z"},
+		},
+		{
+			name: "display_name ilike reads the title, or the name when the title is empty",
+			filter: rql.Filter{
+				Name:     "display_name",
+				Operator: "ilike",
+				Value:    "%roh%",
+			},
+			wantSQL:  `(CAST(COALESCE(NULLIF("users"."title", ''), "users"."name") AS TEXT) ILIKE $1)`,
+			wantArgs: []any{"%roh%"},
+		},
+		{
+			name: "display_name empty",
+			filter: rql.Filter{
+				Name:     "display_name",
+				Operator: "empty",
+			},
+			wantSQL:  `((COALESCE(NULLIF("users"."title", ''), "users"."name") IS NULL) OR (COALESCE(NULLIF("users"."title", ''), "users"."name") = $1))`,
+			wantArgs: []any{""},
 		},
 		{
 			name: "ilike operator not allowed on datetime column",

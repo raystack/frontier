@@ -42,6 +42,7 @@ const NO_INVITATIONS: Invitation[] = [];
 const DEFAULT_SORT: DataTableSort = { name: 'orgJoinedAt', order: 'desc' };
 const TRANSFORM_OPTIONS = {
   fieldNameMapping: {
+    title: "display_name",
     orgJoinedAt: "org_joined_at",
     roleIds: "role_ids",
     createdAt: "created_at",
