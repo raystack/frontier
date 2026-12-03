@@ -195,7 +195,7 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {!isLoading && isAllowed && usageMessage ? (
+      {!isLoading && usageMessage ? (
         <Callout
           type="accent"
           highContrast
