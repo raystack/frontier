@@ -2,6 +2,9 @@ package mailer
 
 import (
 	"crypto/tls"
+	"net"
+	"sync"
+	"time"
 
 	"github.com/raystack/frontier/pkg/mailer/mocks"
 	"github.com/stretchr/testify/mock"
@@ -30,8 +33,28 @@ type DialerImpl struct {
 	headers map[string]string
 }
 
+var greetingDeadlineOnce sync.Once
+
+func installGreetingDeadline() {
+	greetingDeadlineOnce.Do(func() {
+		dial := mail.NetDialTimeout
+		mail.NetDialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
+			conn, err := dial(network, addr, timeout)
+			if err != nil || conn == nil || timeout <= 0 {
+				return conn, err
+			}
+			if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+				conn.Close()
+				return nil, err
+			}
+			return conn, nil
+		}
+	})
+}
+
 func NewDialerImpl(SMTPHost string, SMTPPort int, SMTPUser string, SMTPPass string,
 	SMTPInsecure bool, headers map[string]string, tlsPolicy mail.StartTLSPolicy) *DialerImpl {
+	installGreetingDeadline()
 	d := mail.NewDialer(SMTPHost, SMTPPort, SMTPUser, SMTPPass)
 	d.TLSConfig = &tls.Config{
 		InsecureSkipVerify: SMTPInsecure, //nolint:gosec
