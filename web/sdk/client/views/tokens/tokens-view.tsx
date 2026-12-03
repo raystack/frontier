@@ -128,12 +128,13 @@ export function TokensView() {
     [infiniteData]
   );
 
-  const isLoading =
+  const isBillingAccountPending =
     !activeOrganization?.id ||
     isActiveOrganizationLoading ||
-    isBillingAccountLoading ||
-    isTokensLoading ||
-    isPermissionsFetching;
+    isBillingAccountLoading;
+
+  const isLoading =
+    isBillingAccountPending || isTokensLoading || isPermissionsFetching;
 
   const isTxnDataLoading =
     (isLoading || isTransactionsListLoading || isFetchingNextPage) && !isError;
@@ -160,20 +161,15 @@ export function TokensView() {
     [config.dateFormat]
   );
 
-  // the backend lets the balance go down to credit_min, so the tokens left to
-  // spend are the balance minus credit_min. credit_min is 0 for a prepaid org
-  // and negative for a postpaid org.
+  // credit_min is 0 for a prepaid org and negative for a postpaid org
   const creditMin = billingDetails?.creditMin ?? BigInt(0);
   const isPostpaid = creditMin < BigInt(0);
   const creditLimit = -creditMin;
   const availableTokens = tokenBalance - creditMin;
-  // tokens spent on credit and not yet paid back through an invoice
   const usedTokens = tokenBalance < BigInt(0) ? -tokenBalance : BigInt(0);
   const usedPercent = isPostpaid
     ? Number((usedTokens * BigInt(100)) / creditLimit)
     : 0;
-  // the backend refuses usage that takes the balance below credit_min, so
-  // nothing more can be spent once the available limit is 0 or less
   const isCreditLimitReached = isPostpaid && availableTokens <= BigInt(0);
   const usageMessage = isCreditLimitReached
     ? 'You’ve reached your credit limit. To continue using the platform, please clear your pending invoice or add more tokens.'
@@ -223,7 +219,7 @@ export function TokensView() {
                 {isPostpaid ? 'Available Limit' : 'Available tokens'}
               </Text>
               {isLoading ? (
-                <Skeleton height="28px" width="120px" />
+                <Skeleton height="var(--rs-line-height-t2)" width="120px" />
               ) : (
                 <Headline size="t2" weight="medium">
                   {formatNumber(availableTokens)}
@@ -266,47 +262,54 @@ export function TokensView() {
               <Text size="micro" variant="tertiary">
                 Used token
               </Text>
-              <Text size="micro">{formatNumber(usedTokens)}</Text>
+              {isLoading ? (
+                <Skeleton height="var(--rs-line-height-micro)" width="48px" />
+              ) : (
+                <Text size="micro">{formatNumber(usedTokens)}</Text>
+              )}
             </Flex>
           </Flex>
         ) : null}
       </Flex>
 
-      <DataTable
-        columns={columns}
-        data={transactionsData}
-        isLoading={isTxnDataLoading}
-        defaultSort={DEFAULT_SORT}
-        mode="server"
-        onTableQueryChange={onTableQueryChange}
-        onLoadMore={fetchMore}
-        query={tableQuery}
-      >
-        <Flex direction="column" gap={5} style={{ width: '100%' }}>
-          <Text size="small" weight="medium">
-            Token transactions
-          </Text>
-          <DataTable.Filters
-            className={styles.filtersBar}
-            trigger={
-              <Button
-                variant="outline"
-                color="neutral"
-                size="small"
-                leadingIcon={<FilterIcon />}
-              >
-                Filter
-              </Button>
-            }
-          />
-          <DataTable.VirtualizedContent
-            classNames={{ root: styles.tableRoot }}
-            rowHeight={48}
-            overscan={10}
-            emptyState={isError ? <ErrorState /> : <NoTokens />}
-          />
-        </Flex>
-      </DataTable>
+      {/* wait for the card's final height, so it does not push the table down */}
+      {isBillingAccountPending ? null : (
+        <DataTable
+          columns={columns}
+          data={transactionsData}
+          isLoading={isTxnDataLoading}
+          defaultSort={DEFAULT_SORT}
+          mode="server"
+          onTableQueryChange={onTableQueryChange}
+          onLoadMore={fetchMore}
+          query={tableQuery}
+        >
+          <Flex direction="column" gap={5} style={{ width: '100%' }}>
+            <Text size="small" weight="medium">
+              Token transactions
+            </Text>
+            <DataTable.Filters
+              className={styles.filtersBar}
+              trigger={
+                <Button
+                  variant="outline"
+                  color="neutral"
+                  size="small"
+                  leadingIcon={<FilterIcon />}
+                >
+                  Filter
+                </Button>
+              }
+            />
+            <DataTable.VirtualizedContent
+              classNames={{ root: styles.tableRoot }}
+              rowHeight={48}
+              overscan={10}
+              emptyState={isError ? <ErrorState /> : <NoTokens />}
+            />
+          </Flex>
+        </DataTable>
+      )}
 
       <AddTokensDialog handle={addTokensDialogHandle} />
     </ViewContainer>
