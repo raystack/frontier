@@ -21,7 +21,14 @@ var userComputedFields = map[string]searchField{
 		goqu.I(TABLE_USERS+"."+COLUMN_TITLE), goqu.I(TABLE_USERS+"."+COLUMN_NAME)),
 }
 
-func compare(field searchField, operator string, value any) (exp.Expression, bool) {
+func userField(name string) searchField {
+	if field, ok := userComputedFields[name]; ok {
+		return field
+	}
+	return goqu.I(TABLE_USERS + "." + name)
+}
+
+func buildComparisonCondition(field searchField, operator string, value any) (exp.Expression, bool) {
 	switch operator {
 	case "eq":
 		return field.Eq(value), true

@@ -741,13 +741,6 @@ func (r UserRepository) buildBaseQuery() *goqu.SelectDataset {
 	)
 }
 
-func userField(name string) searchField {
-	if field, ok := userComputedFields[name]; ok {
-		return field
-	}
-	return goqu.I(TABLE_USERS + "." + name)
-}
-
 func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) (*goqu.SelectDataset, error) {
 	field := userField(filter.Name)
 	asText := goqu.Cast(field, "TEXT")
@@ -773,7 +766,7 @@ func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) 
 		return query.Where(asText.NotILike(filter.Value)), nil
 	}
 
-	condition, ok := compare(field, filter.Operator, filter.Value)
+	condition, ok := buildComparisonCondition(field, filter.Operator, filter.Value)
 	if !ok {
 		return nil, wrapBadOperatorError(filter.Operator, filter.Name)
 	}

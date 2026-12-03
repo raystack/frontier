@@ -351,7 +351,7 @@ func (r OrgUsersRepository) buildNonRoleFilterCondition(filter rql.Filter) (goqu
 	field := r.getNonRoleField(filter.Name)
 
 	if datatype == "datetime" {
-		if condition, ok := compare(field, filter.Operator, filter.Value); ok {
+		if condition, ok := buildComparisonCondition(field, filter.Operator, filter.Value); ok {
 			return condition, nil
 		}
 		return nil, wrapBadOperatorError(filter.Operator, filter.Name)
@@ -393,17 +393,10 @@ func (r OrgUsersRepository) buildNonRoleFilterCondition(filter rql.Filter) (goqu
 }
 
 func (r OrgUsersRepository) getNonRoleField(filterName string) searchField {
-	if field, ok := userComputedFields[filterName]; ok {
-		return field
-	}
-	switch filterName {
-	case COLUMN_NAME, COLUMN_TITLE, COLUMN_EMAIL, COLUMN_STATE:
-		return goqu.I(TABLE_USERS + "." + filterName)
-	case COLUMN_ORG_JOINED_DATE:
+	if filterName == COLUMN_ORG_JOINED_DATE {
 		return goqu.I(TABLE_POLICIES + "." + COLUMN_POLICY_CREATED_AT)
-	default:
-		return goqu.I(filterName)
 	}
+	return userField(filterName)
 }
 
 func (r OrgUsersRepository) addRQLSearchInQuery(query *goqu.SelectDataset, rql *rql.Query) (*goqu.SelectDataset, error) {
