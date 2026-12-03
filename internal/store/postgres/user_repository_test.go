@@ -775,6 +775,14 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "grouping by a field other than state is an error",
+			rqlQuery: &rql.Query{
+				GroupBy: []string{"display_name"},
+				Limit:   10,
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {

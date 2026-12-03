@@ -647,12 +647,7 @@ func (r UserRepository) Search(ctx context.Context, input *rql.Query) (user.Sear
 		}
 
 		if len(input.GroupBy) > 0 {
-			allowedGroupFields := []string{COLUMN_STATE}
 			groupByKey := input.GroupBy[0]
-
-			if !slices.Contains(allowedGroupFields, groupByKey) {
-				return fmt.Errorf("grouping not allowed on field '%s': %w", groupByKey, ErrBadInput)
-			}
 
 			groupQuery, groupParams, err := r.PrepareGroupByQuery(input)
 			if err != nil {
@@ -787,9 +782,13 @@ func (r UserRepository) addSearch(query *goqu.SelectDataset, search string) *goq
 
 func (r UserRepository) addSort(query *goqu.SelectDataset, input *rql.Query) (*goqu.SelectDataset, error) {
 	allowedSortFields := []string{COLUMN_TITLE, COLUMN_NAME, COLUMN_DISPLAY_NAME, COLUMN_STATE, COLUMN_CREATED_AT, COLUMN_UPDATED_AT}
+	allowedGroupFields := []string{COLUMN_STATE}
 
 	// If groupBy is present, sort by that field first
 	if len(input.GroupBy) > 0 {
+		if !slices.Contains(allowedGroupFields, input.GroupBy[0]) {
+			return nil, fmt.Errorf("grouping not allowed on field '%s': %w", input.GroupBy[0], ErrBadInput)
+		}
 		query = query.OrderAppend(goqu.I(input.GroupBy[0]).Asc())
 	}
 
