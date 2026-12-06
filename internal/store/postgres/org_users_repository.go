@@ -446,5 +446,5 @@ func (r OrgUsersRepository) addRQLSortInQuery(query *goqu.SelectDataset, rql *rq
 		default:
 		}
 	}
-	return query, nil
+	return query.OrderAppend(goqu.I(TABLE_USERS + "." + COLUMN_ID).Asc()), nil
 }

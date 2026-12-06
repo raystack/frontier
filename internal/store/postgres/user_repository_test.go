@@ -717,7 +717,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				Offset: 10,
 				Limit:  20,
 			},
-			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."id" = $1) AND (CAST("users"."state" AS TEXT) ILIKE $2) AND ((CAST("users"."email" AS TEXT) IS NULL) OR (CAST("users"."email" AS TEXT) = $3)) AND ((CAST("id" AS TEXT) ILIKE $4) OR ("title" ILIKE $5) OR ("name" ILIKE $6) OR ("state" ILIKE $7))) ORDER BY "users"."name" ASC, "users"."created_at" DESC LIMIT $8 OFFSET $9`,
+			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."id" = $1) AND (CAST("users"."state" AS TEXT) ILIKE $2) AND ((CAST("users"."email" AS TEXT) IS NULL) OR (CAST("users"."email" AS TEXT) = $3)) AND ((CAST("id" AS TEXT) ILIKE $4) OR ("title" ILIKE $5) OR ("name" ILIKE $6) OR ("state" ILIKE $7))) ORDER BY "users"."name" ASC, "users"."created_at" DESC, "users"."id" ASC LIMIT $8 OFFSET $9`,
 			wantParams: []any{int64(123), "%active%", "", "%john%", "%john%", "%john%", "%john%", int64(20), int64(10)},
 		},
 		{
@@ -728,7 +728,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				},
 				Limit: 10,
 			},
-			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" IN ($1, $2))) LIMIT $3`,
+			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" IN ($1, $2))) ORDER BY "users"."id" ASC LIMIT $3`,
 			wantParams: []any{"enabled", "disabled", int64(10)},
 		},
 		{
@@ -744,7 +744,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				Offset: 5,
 				Limit:  15,
 			},
-			wantSQL: `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" = $1)) ORDER BY "state" ASC, "users"."name" ASC LIMIT $2 OFFSET $3`,
+			wantSQL: `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND ("users"."state" = $1)) ORDER BY "state" ASC, "users"."name" ASC, "users"."id" ASC LIMIT $2 OFFSET $3`,
 			wantParams: []any{
 				"active",
 				int64(15),
@@ -762,7 +762,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 				},
 				Limit: 10,
 			},
-			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND (CAST(COALESCE(NULLIF("users"."title", ''), "users"."name") AS TEXT) ILIKE $1)) ORDER BY COALESCE(NULLIF("users"."title", ''), "users"."name") ASC LIMIT $2`,
+			wantSQL:    `SELECT "id", "name", "email", "state", "avatar", "title", "created_at", "updated_at" FROM "users" WHERE (("users"."deleted_at" IS NULL) AND (CAST(COALESCE(NULLIF("users"."title", ''), "users"."name") AS TEXT) ILIKE $1)) ORDER BY COALESCE(NULLIF("users"."title", ''), "users"."name") ASC, "users"."id" ASC LIMIT $2`,
 			wantParams: []any{"%roh%", int64(10)},
 		},
 		{

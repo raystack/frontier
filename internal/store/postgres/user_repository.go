@@ -805,7 +805,7 @@ func (r UserRepository) addSort(query *goqu.SelectDataset, input *rql.Query) (*g
 		}
 	}
 
-	return query, nil
+	return query.OrderAppend(goqu.I(TABLE_USERS + "." + COLUMN_ID).Asc()), nil
 }
 
 func (r UserRepository) PrepareGroupByQuery(input *rql.Query) (string, []any, error) {
