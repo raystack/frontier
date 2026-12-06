@@ -80,7 +80,7 @@ export function TokensView() {
 
   const { isAllowed, isFetching: isPermissionsFetching } =
     useBillingPermission();
-  const { tokenBalance, isTokensLoading } = useTokens();
+  const { tokenBalance, isTokensLoading, isTokensError } = useTokens();
 
   const organizationId = activeOrganization?.id ?? '';
 
@@ -161,7 +161,6 @@ export function TokensView() {
     [config.dateFormat]
   );
 
-  // credit_min is 0 for a prepaid org and negative for a postpaid org
   const creditMin = billingDetails?.creditMin ?? BigInt(0);
   const isPostpaid = creditMin < BigInt(0);
   const creditLimit = -creditMin;
@@ -191,7 +190,7 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {!isLoading && usageMessage ? (
+      {!isLoading && !isTokensError && usageMessage ? (
         <Callout
           type="accent"
           highContrast
@@ -222,7 +221,7 @@ export function TokensView() {
                 <Skeleton height="var(--rs-line-height-t2)" width="120px" />
               ) : (
                 <Headline size="t2" weight="medium">
-                  {formatNumber(availableTokens)}
+                  {isTokensError ? '-' : formatNumber(availableTokens)}
                 </Headline>
               )}
             </Flex>
@@ -265,7 +264,9 @@ export function TokensView() {
               {isLoading ? (
                 <Skeleton height="var(--rs-line-height-micro)" width="48px" />
               ) : (
-                <Text size="micro">{formatNumber(usedTokens)}</Text>
+                <Text size="micro">
+                  {isTokensError ? '-' : formatNumber(usedTokens)}
+                </Text>
               )}
             </Flex>
           </Flex>
