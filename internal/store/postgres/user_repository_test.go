@@ -783,6 +783,26 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "a filter on a field that is not a column is an error",
+			rqlQuery: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "displayname", Operator: "ilike", Value: "%roh%"},
+				},
+				Limit: 10,
+			},
+			wantErr: true,
+		},
+		{
+			name: "a filter on createdat is an error",
+			rqlQuery: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "createdat", Operator: "gt", Value: "2026-01-01T00:00:00Z"},
+				},
+				Limit: 10,
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -791,7 +811,7 @@ func TestUserRepository_PrepareDataQuery(t *testing.T) {
 			gotSQL, gotParams, err := r.PrepareDataQuery(tt.rqlQuery)
 
 			if tt.wantErr {
-				assert.Error(t, err)
+				assert.ErrorIs(t, err, postgres.ErrBadInput)
 				return
 			}
 

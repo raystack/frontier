@@ -737,6 +737,14 @@ func (r UserRepository) buildBaseQuery() *goqu.SelectDataset {
 }
 
 func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) (*goqu.SelectDataset, error) {
+	allowedFilterFields := []string{
+		COLUMN_ID, COLUMN_NAME, COLUMN_EMAIL, COLUMN_STATE, COLUMN_AVATAR, COLUMN_TITLE,
+		"metadata", COLUMN_DISPLAY_NAME, COLUMN_CREATED_AT, COLUMN_UPDATED_AT,
+	}
+	if !slices.Contains(allowedFilterFields, filter.Name) {
+		return nil, fmt.Errorf("filtering not allowed on field '%s': %w", filter.Name, ErrBadInput)
+	}
+
 	field := userField(filter.Name)
 	asText := goqu.Cast(field, "TEXT")
 
