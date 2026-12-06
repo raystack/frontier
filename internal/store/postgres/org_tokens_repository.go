@@ -127,12 +127,7 @@ func (r OrgTokensRepository) prepareDataQuery(orgID string, rql *rql.Query) (str
 func (r OrgTokensRepository) buildBaseQuery(orgID string) *goqu.SelectDataset {
 	transactionUserID := goqu.I(TABLE_BILLING_TRANSACTIONS + "." + COLUMN_USER_ID)
 	liveUserOfTransactionUserID := goqu.On(
-		goqu.Case().
-			When(
-				goqu.And(transactionUserID.IsNotNull(), transactionUserID.Neq("")),
-				goqu.Cast(transactionUserID, "uuid").Eq(goqu.I(TABLE_USERS+"."+COLUMN_ID)),
-			).
-			Else(false),
+		goqu.I(TABLE_USERS+"."+COLUMN_ID).Eq(goqu.Cast(goqu.Func("NULLIF", transactionUserID, ""), "uuid")),
 		live(TABLE_USERS),
 	)
 

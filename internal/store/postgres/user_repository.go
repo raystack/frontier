@@ -344,24 +344,30 @@ func (r UserRepository) getByIDs(ctx context.Context, userIDs []string, includeD
 	return transformedUsers, nil
 }
 
+func buildUserUpdateColumns(usr user.User) (goqu.Record, error) {
+	record := goqu.Record{
+		"title":      usr.Title,
+		"avatar":     usr.Avatar,
+		"updated_at": goqu.L("now()"),
+	}
+	if err := setMetadataColumn(record, usr.Metadata); err != nil {
+		return nil, err
+	}
+	return record, nil
+}
+
 func (r UserRepository) UpdateByEmail(ctx context.Context, usr user.User) (user.User, error) {
 	if strings.TrimSpace(usr.Email) == "" {
 		return user.User{}, user.ErrInvalidEmail
 	}
-	marshaledMetadata, err := json.Marshal(usr.Metadata)
+	updateRecord, err := buildUserUpdateColumns(usr)
 	if err != nil {
-		return user.User{}, fmt.Errorf("%w: %w", errParse, err)
+		return user.User{}, err
 	}
 	var transformedUser user.User
 
 	err = r.dbc.WithTxn(ctx, sql.TxOptions{}, func(tx *sqlx.Tx) error {
-		updateQuery, params, err := dialect.Update(TABLE_USERS).Set(
-			goqu.Record{
-				"title":      usr.Title,
-				"avatar":     usr.Avatar,
-				"metadata":   marshaledMetadata,
-				"updated_at": goqu.L("now()"),
-			}).Where(
+		updateQuery, params, err := dialect.Update(TABLE_USERS).Set(updateRecord).Where(
 			goqu.Ex{
 				"email": strings.ToLower(usr.Email),
 			},
@@ -401,19 +407,13 @@ func (r UserRepository) UpdateByID(ctx context.Context, usr user.User) (user.Use
 		return user.User{}, user.ErrInvalidID
 	}
 
-	marshaledMetadata, err := json.Marshal(usr.Metadata)
+	updateRecord, err := buildUserUpdateColumns(usr)
 	if err != nil {
-		return user.User{}, fmt.Errorf("%w: %s", errParse, err)
+		return user.User{}, err
 	}
 	var transformedUser user.User
 	err = r.dbc.WithTxn(ctx, sql.TxOptions{}, func(tx *sqlx.Tx) error {
-		query, params, err := dialect.Update(TABLE_USERS).Set(
-			goqu.Record{
-				"title":      usr.Title,
-				"avatar":     usr.Avatar,
-				"metadata":   marshaledMetadata,
-				"updated_at": goqu.L("now()"),
-			}).Where(
+		query, params, err := dialect.Update(TABLE_USERS).Set(updateRecord).Where(
 			goqu.Ex{
 				"id": usr.ID,
 			},
@@ -458,17 +458,9 @@ func (r UserRepository) UpdateByName(ctx context.Context, usr user.User) (user.U
 		return user.User{}, user.ErrMissingName
 	}
 
-	updateRecord := goqu.Record{
-		"title":      usr.Title,
-		"avatar":     usr.Avatar,
-		"updated_at": goqu.L("now()"),
-	}
-	if len(usr.Metadata) > 0 {
-		marshaledMetadata, err := json.Marshal(usr.Metadata)
-		if err != nil {
-			return user.User{}, fmt.Errorf("%w: %s", errParse, err)
-		}
-		updateRecord["metadata"] = marshaledMetadata
+	updateRecord, err := buildUserUpdateColumns(usr)
+	if err != nil {
+		return user.User{}, err
 	}
 
 	query, params, err := dialect.Update(TABLE_USERS).Set(updateRecord).Where(
@@ -678,7 +670,13 @@ func (r UserRepository) Search(ctx context.Context, input *rql.Query) (user.Sear
 	})
 
 	if err != nil {
-		return user.SearchUserResponse{}, err
+		err = checkPostgresError(err)
+		switch {
+		case errors.Is(err, ErrInvalidTextRepresentation):
+			return user.SearchUserResponse{}, fmt.Errorf("%w: value is not a valid uuid", ErrBadInput)
+		default:
+			return user.SearchUserResponse{}, err
+		}
 	}
 
 	var transformedUsers []user.User
@@ -733,24 +731,26 @@ func (r UserRepository) buildBaseQuery() *goqu.SelectDataset {
 }
 
 func (r UserRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) *goqu.SelectDataset {
-	var field string
-	if filter.Name == COLUMN_ID {
-		field = "CAST(" + TABLE_USERS + "." + filter.Name + " AS TEXT)"
-	} else {
-		field = TABLE_USERS + "." + filter.Name
-	}
+	field := TABLE_USERS + "." + filter.Name
+	asText := goqu.Cast(goqu.I(field), "TEXT")
 
 	switch filter.Operator {
 	case "empty":
-		return query.Where(goqu.Or(goqu.I(field).IsNull(), goqu.I(field).Eq("")))
+		return query.Where(goqu.Or(asText.IsNull(), asText.Eq("")))
 	case "notempty":
-		return query.Where(goqu.And(goqu.I(field).IsNotNull(), goqu.I(field).Neq("")))
+		return query.Where(goqu.And(asText.IsNotNull(), asText.Neq("")))
+	case "in", "notin":
+		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: strings.Split(filter.Value.(string), ",")}})
 	case "like":
 		value := "%" + filter.Value.(string) + "%"
-		return query.Where(goqu.Ex{field: goqu.Op{"ilike": value}})
+		return query.Where(asText.ILike(value))
 	case "notlike":
 		value := "%" + filter.Value.(string) + "%"
-		return query.Where(goqu.Ex{field: goqu.Op{"notilike": value}})
+		return query.Where(asText.NotILike(value))
+	case "ilike":
+		return query.Where(asText.ILike(filter.Value))
+	case "notilike":
+		return query.Where(asText.NotILike(filter.Value))
 	default:
 		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: filter.Value}})
 	}

@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/raystack/frontier/core/aggregates/orgtokens"
@@ -163,6 +164,17 @@ func (s *OrgTokensRepositoryPGTestSuite) TestSoftDeletedUserKeepsTheTokenAndHide
 	gone := s.tokenWithDescription("Top up by gone user")
 	s.Equal(s.userID("ot-gary"), gone.UserID)
 	s.Empty(gone.UserTitle, "the user is soft-deleted")
+}
+
+func (s *OrgTokensRepositoryPGTestSuite) TestUserIDInAnotherUUIDFormStillShowsTheName() {
+	umaID := s.userID("ot-uma")
+	s.exec(`INSERT INTO billing_transactions (account_id, type, source, amount, description, user_id) VALUES
+		($1, 'credit', 'system', 20, 'Uppercase user top up', $2),
+		($1, 'credit', 'system', 15, 'No dash user top up',   $3)`,
+		s.customerID("ot-cust-live"), strings.ToUpper(umaID), strings.ReplaceAll(umaID, "-", ""))
+
+	s.Equal("Uma", s.tokenWithDescription("Uppercase user top up").UserTitle)
+	s.Equal("Uma", s.tokenWithDescription("No dash user top up").UserTitle)
 }
 
 func (s *OrgTokensRepositoryPGTestSuite) TestSearchMatchesLiveRowsOnly() {

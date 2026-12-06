@@ -613,9 +613,34 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			wantErrMsg:  ErrBadBodyMetaSchemaError,
 		},
 		{
+			name: "should validate and pass empty metadata through when metadata is set to an empty object",
+			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
+				ms.EXPECT().Validate(metadata.Metadata{}, groupMetaSchema).Return(nil)
+				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
+					ID:             someGroupID,
+					OrganizationID: testOrgID,
+				}, nil)
+				gs.EXPECT().Update(mock.Anything, group.Group{
+					ID:       someGroupID,
+					Name:     "new-group",
+					Metadata: metadata.Metadata{},
+				}).Return(group.Group{}, errors.New("test error"))
+			},
+			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
+				Id: someGroupID,
+				Body: &frontierv1beta1.GroupRequestBody{
+					Name:     "new-group",
+					Metadata: &structpb.Struct{},
+				},
+			}),
+			want:        nil,
+			wantErr:     true,
+			wantErrCode: connect.CodeInternal,
+			wantErrMsg:  fmt.Errorf("UpdateGroup.Update: group_id=%s group_name=%s: %w", someGroupID, "new-group", errors.New("test error")),
+		},
+		{
 			name: "should return not found error if group id is not uuid (slug) and does not exist",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, "some-id").Return(group.Group{}, group.ErrInvalidUUID)
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -632,7 +657,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 		{
 			name: "should return not found error if group id is uuid and does not exist",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{}, group.ErrNotExist)
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -649,7 +673,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 		{
 			name: "should return not found error if group service update returns not exist",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
 					ID:             someGroupID,
 					OrganizationID: testOrgID,
@@ -658,7 +681,7 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 				gs.EXPECT().Update(mock.Anything, group.Group{
 					ID:       someGroupID,
 					Name:     "new-group",
-					Metadata: metadata.Metadata{},
+					Metadata: nil,
 				}).Return(group.Group{}, group.ErrNotExist)
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -676,7 +699,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			name: "should return already exist error if group service return error conflict",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
 				os.EXPECT().Get(mock.Anything, testOrgID).Return(testOrgMap[testOrgID], nil)
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
 					ID:             someGroupID,
 					OrganizationID: testOrgID,
@@ -684,7 +706,7 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 				gs.EXPECT().Update(mock.Anything, group.Group{
 					ID:       someGroupID,
 					Name:     "new-group",
-					Metadata: metadata.Metadata{},
+					Metadata: nil,
 				}).Return(group.Group{}, group.ErrConflict)
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -702,7 +724,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			name: "should return bad request error if name is empty",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
 				os.EXPECT().Get(mock.Anything, testOrgID).Return(testOrgMap[testOrgID], nil)
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
 					ID:             someGroupID,
 					OrganizationID: testOrgID,
@@ -710,7 +731,7 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 				gs.EXPECT().Update(mock.Anything, group.Group{
 					ID:       someGroupID,
 					Name:     "new-group",
-					Metadata: metadata.Metadata{},
+					Metadata: nil,
 				}).Return(group.Group{}, group.ErrInvalidDetail)
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -728,7 +749,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			name: "should return internal error if group service return some error",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
 				os.EXPECT().Get(mock.Anything, testOrgID).Return(testOrgMap[testOrgID], nil)
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
 					ID:             someGroupID,
 					OrganizationID: testOrgID,
@@ -736,7 +756,7 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 				gs.EXPECT().Update(mock.Anything, group.Group{
 					ID:       someGroupID,
 					Name:     "new-group",
-					Metadata: metadata.Metadata{},
+					Metadata: nil,
 				}).Return(group.Group{}, errors.New("test error"))
 			},
 			request: connect.NewRequest(&frontierv1beta1.UpdateGroupRequest{
@@ -754,7 +774,6 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			name: "should return success if updated by id and group service return nil error",
 			setup: func(gs *mocks.GroupService, ms *mocks.MetaSchemaService, os *mocks.OrganizationService) {
 				os.EXPECT().Get(mock.Anything, testOrgID).Return(testOrgMap[testOrgID], nil)
-				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), groupMetaSchema).Return(nil)
 				gs.EXPECT().Get(mock.Anything, someGroupID).Return(group.Group{
 					ID:             someGroupID,
 					OrganizationID: testOrgID,
@@ -762,7 +781,7 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 				gs.EXPECT().Update(mock.Anything, group.Group{
 					ID:       someGroupID,
 					Name:     "new-group",
-					Metadata: metadata.Metadata{},
+					Metadata: nil,
 				}).Return(group.Group{
 					ID:             someGroupID,
 					Name:           "new-group",
@@ -1153,8 +1172,31 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return not found if group does not exist",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(group.ErrNotExist)
+			},
+			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
+				Id:     randomID,
+				UserId: randomID,
+			}),
+			want:    nil,
+			wantErr: connect.NewError(connect.CodeNotFound, ErrGroupNotFound),
+		},
+		{
+			name: "should return not found if group id is not a uuid",
+			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
+				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(group.ErrInvalidUUID)
+			},
+			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
+				Id:     randomID,
+				UserId: randomID,
+			}),
+			want:    nil,
+			wantErr: connect.NewError(connect.CodeNotFound, ErrGroupNotFound),
+		},
+		{
+			name: "should return not found if group id is invalid",
+			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
+				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(group.ErrInvalidID)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
 				Id:     randomID,
@@ -1166,7 +1208,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return not found if user does not exist",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(user.ErrNotExist)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1179,7 +1220,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return failed precondition if user is not a group member",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(membership.ErrNotMember)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1192,7 +1232,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return invalid argument if user is the only owner",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(membership.ErrLastGroupOwnerRole)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1205,7 +1244,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return failed precondition if user is disabled",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(user.ErrDisabled)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1218,7 +1256,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return invalid argument if principal type is unsupported",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(membership.ErrInvalidPrincipalType)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1231,7 +1268,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return invalid argument if principal is invalid",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(membership.ErrInvalidPrincipal)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1244,7 +1280,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should return internal error for unknown errors",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(errors.New("unknown"))
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{
@@ -1257,7 +1292,6 @@ func TestConnectHandler_RemoveGroupUser(t *testing.T) {
 		{
 			name: "should remove user successfully",
 			setup: func(gs *mocks.GroupService, os *mocks.OrganizationService, ms *mocks.MembershipService) {
-				gs.EXPECT().Get(mock.Anything, randomID).Return(group.Group{ID: randomID, OrganizationID: randomID}, nil)
 				ms.EXPECT().RemoveGroupMember(mock.Anything, randomID, randomID, schema.UserPrincipal).Return(nil)
 			},
 			request: connect.NewRequest(&frontierv1beta1.RemoveGroupUserRequest{

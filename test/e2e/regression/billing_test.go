@@ -1322,6 +1322,34 @@ func (s *BillingRegressionTestSuite) TestUsageAPI() {
 		expectedBalance := beforeBalance - int64(successCount*2)
 		s.Assert().Equal(expectedBalance, getBalanceResp.Msg.GetBalance().GetAmount())
 	})
+	s.Run("12. report usage with a user id that is not a uuid should fail", func() {
+		_, err := s.testBench.Client.CreateBillingUsage(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreateBillingUsageRequest{
+			OrgId: createOrgResp.Msg.GetOrganization().GetId(),
+			Usages: []*frontierv1beta1.Usage{
+				{
+					Id:     uuid.New().String(),
+					Source: "billing.test",
+					Amount: 2,
+					UserId: "not-a-uuid",
+				},
+			},
+		}))
+		s.Assert().Equal(connect.CodeInvalidArgument, connect.CodeOf(err))
+		s.Assert().ErrorContains(err, "user_id")
+	})
+	s.Run("13. report usage without a user id should pass validation", func() {
+		_, err := s.testBench.Client.CreateBillingUsage(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreateBillingUsageRequest{
+			OrgId: createOrgResp.Msg.GetOrganization().GetId(),
+			Usages: []*frontierv1beta1.Usage{
+				{
+					Id:     uuid.New().String(),
+					Source: "billing.test",
+					Amount: 1000000,
+				},
+			},
+		}))
+		s.Assert().ErrorContains(err, credit.ErrInsufficientCredits.Error())
+	})
 }
 
 func (s *BillingRegressionTestSuite) TestInvoiceAPI() {
