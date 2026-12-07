@@ -587,7 +587,7 @@ func (s *Service) UpsertFeature(ctx context.Context, feature Feature) (Feature, 
 		return s.featureRepository.Create(ctx, feature)
 	}
 
-	existingFeature.ProductIDs = feature.ProductIDs
+	existingFeature.ProductIDs = unionProductIDs(existingFeature.ProductIDs, feature.ProductIDs)
 	if len(feature.Title) > 0 {
 		existingFeature.Title = feature.Title
 	}
@@ -595,6 +595,12 @@ func (s *Service) UpsertFeature(ctx context.Context, feature Feature) (Feature, 
 		existingFeature.Metadata = feature.Metadata
 	}
 	return s.featureRepository.UpdateByName(ctx, existingFeature)
+}
+
+// unionProductIDs merges incoming product ids into the stored set,
+// keeping stored order and dropping duplicates.
+func unionProductIDs(stored, incoming []string) []string {
+	return utils.Deduplicate(append(stored, incoming...))
 }
 
 func (s *Service) UpdateFeature(ctx context.Context, feature Feature) (Feature, error) {

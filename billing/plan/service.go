@@ -37,6 +37,7 @@ type ProductService interface {
 	List(ctx context.Context, flt product.Filter) ([]product.Product, error)
 
 	UpsertFeature(ctx context.Context, f product.Feature) (product.Feature, error)
+	UpdateFeature(ctx context.Context, f product.Feature) (product.Feature, error)
 	GetFeatureByID(ctx context.Context, id string) (product.Feature, error)
 	GetFeatureByProductID(ctx context.Context, id string) ([]product.Feature, error)
 }
@@ -274,7 +275,7 @@ func (s Service) UpsertPlans(ctx context.Context, planFile File) error {
 			return err
 		}
 		featureOb.ProductIDs = productIDs
-		if _, err = s.productService.UpsertFeature(ctx, featureOb); err != nil {
+		if _, err = s.productService.UpdateFeature(ctx, featureOb); err != nil {
 			return err
 		}
 	}
