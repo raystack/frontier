@@ -16,11 +16,7 @@ import {
 } from '@raystack/apsara';
 import type { DataTableQuery, DataTableSort } from '@raystack/apsara';
 import { FilterIcon } from '@raystack/apsara/icons';
-import {
-  InfoCircledIcon,
-  PlusIcon,
-  ExclamationTriangleIcon
-} from '@radix-ui/react-icons';
+import { PlusIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons';
 import { useInfiniteQuery } from '@connectrpc/connect-query';
 import { FrontierServiceQueries } from '@raystack/proton/frontier';
 import { useDebouncedValue } from '~hooks';
@@ -37,6 +33,7 @@ import { transformDataTableQueryToRQLRequest } from '~/client/utils/transform-qu
 import { ViewContainer } from '~/client/components/view-container';
 import { ViewHeader } from '~/client/components/view-header';
 import coin from '~/client/assets/coin.svg';
+import { InfoFilledIcon } from '~/client/assets/icons/InfoFilledIcon';
 import { getColumns } from './components/columns';
 import { AddTokensDialog } from './components/add-tokens-dialog';
 import styles from './tokens-view.module.css';
@@ -83,7 +80,7 @@ export function TokensView() {
 
   const { isAllowed, isFetching: isPermissionsFetching } =
     useBillingPermission();
-  const { tokenBalance, isTokensLoading } = useTokens();
+  const { tokenBalance, isTokensLoading, isTokensError } = useTokens();
 
   const organizationId = activeOrganization?.id ?? '';
 
@@ -131,12 +128,13 @@ export function TokensView() {
     [infiniteData]
   );
 
-  const isLoading =
+  const isBillingAccountPending =
     !activeOrganization?.id ||
     isActiveOrganizationLoading ||
-    isBillingAccountLoading ||
-    isTokensLoading ||
-    isPermissionsFetching;
+    isBillingAccountLoading;
+
+  const isLoading =
+    isBillingAccountPending || isTokensLoading || isPermissionsFetching;
 
   const isTxnDataLoading =
     (isLoading || isTransactionsListLoading || isFetchingNextPage) && !isError;
@@ -163,13 +161,23 @@ export function TokensView() {
     [config.dateFormat]
   );
 
-  const formattedBalance = getFormattedNumberString(
-    tokenBalance,
-    config?.locale
-  );
+  const creditMin = billingDetails?.creditMin ?? BigInt(0);
+  const isPostpaid = creditMin < BigInt(0);
+  const creditLimit = -creditMin;
+  const availableTokens = tokenBalance - creditMin;
+  const usedTokens = tokenBalance < BigInt(0) ? -tokenBalance : BigInt(0);
+  const usedPercent = isPostpaid
+    ? Number((usedTokens * BigInt(100)) / creditLimit)
+    : 0;
+  const isCreditLimitReached = isPostpaid && availableTokens <= BigInt(0);
+  const usageMessage = isCreditLimitReached
+    ? 'You’ve reached your credit limit. To continue using the platform, please clear your pending invoice or add more tokens.'
+    : usedPercent > 0
+    ? `You’ve consumed ${usedPercent}% of your credit limit.`
+    : null;
 
-  const isPostpaid =
-    billingDetails?.creditMin && billingDetails.creditMin < BigInt(0);
+  const formatNumber = (value: bigint) =>
+    getFormattedNumberString(value, config?.locale);
 
   const billingSupportEmail = config.billing?.supportEmail;
   const description = billingSupportEmail
@@ -182,94 +190,127 @@ export function TokensView() {
     <ViewContainer>
       <ViewHeader title="Tokens" description={description} />
 
-      {isPostpaid && isAllowed ? (
+      {!isLoading && !isTokensError && usageMessage ? (
         <Callout
           type="accent"
-          icon={<InfoCircledIcon />}
+          highContrast
+          icon={<InfoFilledIcon />}
           className={styles.callout}
         >
-          You can now add tokens anytime to reduce next month&apos;s invoice.
-          But this won&apos;t settle any existing or overdue invoices.
+          {usageMessage}
         </Callout>
       ) : null}
 
-      <Flex className={styles.balancePanel} justify="between" align="center">
-        <Flex gap={4} align="center">
-          <Image
-            src={coin as unknown as string}
-            alt="coin"
-            className={styles.coinIcon}
-          />
-          <Flex direction="column" gap={2}>
-            <Text size="mini" weight="medium" variant="secondary">
-              Available tokens
-            </Text>
-            {isLoading ? (
-              <Skeleton height="28px" width="120px" />
-            ) : (
-              <Headline size="t2">{formattedBalance}</Headline>
-            )}
+      <Flex className={styles.balancePanel} direction="column" gap={5}>
+        <Flex
+          className={isPostpaid ? styles.balanceHeader : undefined}
+          justify="between"
+          align="start"
+        >
+          <Flex gap={4} align="center">
+            <Image
+              src={coin as unknown as string}
+              alt="coin"
+              className={styles.coinIcon}
+            />
+            <Flex direction="column" gap={2}>
+              <Text size="mini" weight="medium" variant="secondary">
+                {isPostpaid ? 'Available Limit' : 'Available tokens'}
+              </Text>
+              {isLoading ? (
+                <Skeleton height="var(--rs-line-height-t2)" width="120px" />
+              ) : (
+                <Headline size="t2" weight="medium">
+                  {isTokensError ? '-' : formatNumber(availableTokens)}
+                </Headline>
+              )}
+            </Flex>
           </Flex>
+          {isLoading ? (
+            <Skeleton height="28px" width="100px" />
+          ) : (
+            <Tooltip>
+              <Tooltip.Trigger disabled={isAllowed} render={<span />}>
+                <Button
+                  variant="outline"
+                  color="neutral"
+                  size="small"
+                  leadingIcon={<PlusIcon />}
+                  onClick={() => addTokensDialogHandle.open(null)}
+                  disabled={disableAddTokensBtn}
+                  data-test-id="frontier-sdk-add-tokens-btn"
+                >
+                  Add tokens
+                </Button>
+              </Tooltip.Trigger>
+              {!isAllowed && (
+                <Tooltip.Content>{AuthTooltipMessage}</Tooltip.Content>
+              )}
+            </Tooltip>
+          )}
         </Flex>
-        {isLoading ? (
-          <Skeleton height="28px" width="100px" />
-        ) : (
-          <Tooltip>
-            <Tooltip.Trigger disabled={isAllowed} render={<span />}>
-              <Button
-                variant="outline"
-                color="neutral"
-                size="small"
-                leadingIcon={<PlusIcon />}
-                onClick={() => addTokensDialogHandle.open(null)}
-                disabled={disableAddTokensBtn}
-                data-test-id="frontier-sdk-add-tokens-btn"
-              >
-                Add tokens
-              </Button>
-            </Tooltip.Trigger>
-            {!isAllowed && (
-              <Tooltip.Content>{AuthTooltipMessage}</Tooltip.Content>
-            )}
-          </Tooltip>
-        )}
+        {isPostpaid ? (
+          <Flex gap={7}>
+            <Flex gap={3} align="center">
+              <Text size="micro" variant="tertiary">
+                Credit limit
+              </Text>
+              <Text size="micro">{formatNumber(creditLimit)}</Text>
+            </Flex>
+            <Flex gap={3} align="center">
+              <Text size="micro" variant="tertiary">
+                Used token
+              </Text>
+              {isLoading ? (
+                <Skeleton height="var(--rs-line-height-micro)" width="48px" />
+              ) : (
+                <Text size="micro">
+                  {isTokensError ? '-' : formatNumber(usedTokens)}
+                </Text>
+              )}
+            </Flex>
+          </Flex>
+        ) : null}
       </Flex>
 
-      <DataTable
-        columns={columns}
-        data={transactionsData}
-        isLoading={isTxnDataLoading}
-        defaultSort={DEFAULT_SORT}
-        mode="server"
-        onTableQueryChange={onTableQueryChange}
-        onLoadMore={fetchMore}
-        query={tableQuery}
-      >
-        <Flex direction="column" gap={5} style={{ width: '100%' }}>
-          <Text size="small" weight="medium">
-            Token transactions
-          </Text>
-          <DataTable.Filters
-            className={styles.filtersBar}
-            trigger={
-              <Button
-                variant="outline"
-                color="neutral"
-                size="small"
-                leadingIcon={<FilterIcon />}
-              >
-                Filter
-              </Button>
-            }
-          />
-          <DataTable.VirtualizedContent
-            classNames={{ root: styles.tableRoot }}
-            rowHeight={48}
-            overscan={10}
-            emptyState={isError ? <ErrorState /> : <NoTokens />}
-          />
-        </Flex>
-      </DataTable>
+      {/* wait for the card's final height, so it does not push the table down */}
+      {isBillingAccountPending ? null : (
+        <DataTable
+          columns={columns}
+          data={transactionsData}
+          isLoading={isTxnDataLoading}
+          defaultSort={DEFAULT_SORT}
+          mode="server"
+          onTableQueryChange={onTableQueryChange}
+          onLoadMore={fetchMore}
+          query={tableQuery}
+        >
+          <Flex direction="column" gap={5} style={{ width: '100%' }}>
+            <Text size="small" weight="medium">
+              Token transactions
+            </Text>
+            <DataTable.Filters
+              className={styles.filtersBar}
+              trigger={
+                <Button
+                  variant="outline"
+                  color="neutral"
+                  size="small"
+                  leadingIcon={<FilterIcon />}
+                >
+                  Filter
+                </Button>
+              }
+            />
+            <DataTable.VirtualizedContent
+              classNames={{ root: styles.tableRoot }}
+              rowHeight={48}
+              overscan={10}
+              emptyState={isError ? <ErrorState /> : <NoTokens />}
+            />
+          </Flex>
+        </DataTable>
+      )}
 
       <AddTokensDialog handle={addTokensDialogHandle} />
     </ViewContainer>

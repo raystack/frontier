@@ -235,17 +235,18 @@ export const FrontierContextProvider = ({
 
   const organizationKyc = organizationKycData?.organizationKyc;
 
-  const { data: billingAccountsData } = useConnectQuery(
-    FrontierServiceQueries.listBillingAccounts,
-    create(ListBillingAccountsRequestSchema, {
-      orgId: activeOrganization?.id ?? ''
-    }),
-    { enabled: !!activeOrganization?.id }
-  );
+  const { data: billingAccountsData, isLoading: isBillingAccountsLoading } =
+    useConnectQuery(
+      FrontierServiceQueries.listBillingAccounts,
+      create(ListBillingAccountsRequestSchema, {
+        orgId: activeOrganization?.id ?? ''
+      }),
+      { enabled: !!activeOrganization?.id }
+    );
 
   const billingAccountId = billingAccountsData?.billingAccounts?.[0]?.id || '';
 
-  const { data: billingAccountData, isLoading: isBillingAccountLoading } =
+  const { data: billingAccountData, isLoading: isBillingAccountDataLoading } =
     useConnectQuery(
       FrontierServiceQueries.getBillingAccount,
       create(GetBillingAccountRequestSchema, {
@@ -256,6 +257,8 @@ export const FrontierContextProvider = ({
       { enabled: !!billingAccountId }
     );
 
+  const isBillingAccountLoading =
+    isBillingAccountsLoading || isBillingAccountDataLoading;
   const billingAccount = billingAccountData?.billingAccount;
   const billingDetails = billingAccountData?.billingDetails;
   const paymentMethod = useMemo(() => {

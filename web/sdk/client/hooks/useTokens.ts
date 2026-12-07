@@ -11,6 +11,7 @@ interface UseTokensReturn {
   // unlike isTokensLoading, this is also true while an already cached
   // balance is being refetched
   isTokensFetching: boolean;
+  isTokensError: boolean;
   fetchTokenBalance: () => Promise<any>;
 }
 
@@ -21,6 +22,7 @@ export const useTokens = (): UseTokensReturn => {
     data,
     isLoading: isTokensLoading,
     isFetching: isTokensFetching,
+    isError: isTokensError,
     error,
     refetch
   } = useQuery(
@@ -54,6 +56,7 @@ export const useTokens = (): UseTokensReturn => {
     tokenBalance,
     isTokensLoading,
     isTokensFetching,
+    isTokensError,
     fetchTokenBalance: refetch
   };
 };
