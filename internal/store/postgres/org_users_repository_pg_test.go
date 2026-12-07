@@ -169,6 +169,25 @@ func (s *OrgUsersRepositoryPGTestSuite) TestPolicyWithoutRoleListsTheMemberWithN
 	}
 }
 
+func (s *OrgUsersRepositoryPGTestSuite) TestDisplayNameIsTheTitleOrTheName() {
+	s.exec(`UPDATE users SET title = NULL WHERE name = 'ou-d-mixed'`)
+
+	res, err := s.repository.Search(s.ctx, s.orgID, &rql.Query{
+		Limit: 50,
+		Sort:  []rql.Sort{{Name: "display_name", Order: "desc"}},
+	})
+	s.Require().NoError(err)
+	displayNames := make([]string, 0, len(res.Users))
+	for _, u := range res.Users {
+		displayNames = append(displayNames, u.DisplayName)
+	}
+	s.Equal([]string{"ou-d-mixed", "A Live"}, displayNames)
+
+	s.Equal([]string{"ou-d-mixed"}, s.names(rql.Filter{Name: "display_name", Operator: "ilike", Value: "%d-mix%"}))
+	s.Equal([]string{"ou-a-live"}, s.names(rql.Filter{Name: "display_name", Operator: "ilike", Value: "%a live%"}))
+	s.Empty(s.names(rql.Filter{Name: "title", Operator: "ilike", Value: "%d-mix%"}), "title checks only the title")
+}
+
 func (s *OrgUsersRepositoryPGTestSuite) TestValueThatIsNotAUUIDIsBadInput() {
 	_, err := s.repository.Search(s.ctx, s.orgID, &rql.Query{Limit: 50, Filters: []rql.Filter{
 		{Name: "role_ids", Operator: "eq", Value: "not-a-uuid"},

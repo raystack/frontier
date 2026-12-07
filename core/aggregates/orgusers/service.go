@@ -58,6 +58,7 @@ type AggregatedUser struct {
 	ID          string     `rql:"name=id,type=string"`
 	Name        string     `rql:"name=name,type=string"`
 	Title       string     `rql:"name=title,type=string"`
+	DisplayName string     `rql:"name=display_name,type=string"`
 	Avatar      string     `rql:"name=avatar,type=string"`
 	Email       string     `rql:"name=email,type=string"`
 	State       user.State `rql:"name=state,type=string"`

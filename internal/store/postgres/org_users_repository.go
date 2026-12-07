@@ -56,6 +56,7 @@ type OrgUsers struct {
 	UserID      sql.NullString `db:"id"`
 	UserTitle   sql.NullString `db:"title"`
 	UserName    sql.NullString `db:"name"`
+	DisplayName sql.NullString `db:"display_name"`
 	UserEmail   sql.NullString `db:"email"`
 	UserState   sql.NullString `db:"state"`
 	UserAvatar  sql.NullString `db:"avatar"`
@@ -81,6 +82,7 @@ func (u *OrgUsers) transformToAggregatedUser() svc.AggregatedUser {
 		ID:          u.UserID.String,
 		Name:        u.UserName.String,
 		Title:       u.UserTitle.String,
+		DisplayName: u.DisplayName.String,
 		Avatar:      u.UserAvatar.String,
 		Email:       u.UserEmail.String,
 		State:       user.State(u.UserState.String),
@@ -180,6 +182,7 @@ func (r OrgUsersRepository) buildBaseQuery(orgID string) *goqu.SelectDataset {
 		goqu.I(TABLE_USERS + "." + COLUMN_ID).As(COLUMN_ID),
 		goqu.I(TABLE_USERS + "." + COLUMN_NAME).As(COLUMN_NAME),
 		goqu.I(TABLE_USERS + "." + COLUMN_TITLE).As(COLUMN_TITLE),
+		userComputedFields[COLUMN_DISPLAY_NAME].As(COLUMN_DISPLAY_NAME),
 		goqu.I(TABLE_USERS + "." + COLUMN_EMAIL).As(COLUMN_EMAIL),
 		goqu.I(TABLE_USERS + "." + COLUMN_STATE).As(COLUMN_STATE),
 		goqu.I(TABLE_USERS + "." + COLUMN_AVATAR).As(COLUMN_AVATAR),
@@ -231,7 +234,7 @@ func (r OrgUsersRepository) getGroupByColumns() []any {
 
 func (r OrgUsersRepository) validateFilters(filters []rql.Filter) error {
 	supportedFilters := []string{
-		COLUMN_NAME, COLUMN_TITLE, COLUMN_EMAIL, COLUMN_STATE,
+		COLUMN_NAME, COLUMN_TITLE, COLUMN_DISPLAY_NAME, COLUMN_EMAIL, COLUMN_STATE,
 		COLUMN_ORG_JOINED_DATE, COLUMN_ROLE_NAMES, COLUMN_ROLE_TITLES, COLUMN_ROLE_IDS,
 	}
 
@@ -345,14 +348,13 @@ func (r OrgUsersRepository) buildNonRoleFilterCondition(filter rql.Filter) (goqu
 		return nil, err
 	}
 
-	columnName := r.getNonRoleColumnName(filter.Name)
+	field := r.getNonRoleField(filter.Name)
 
 	if datatype == "datetime" {
-		supportedDateTimeOperators := []string{"eq", "neq", "gt", "lt", "gte", "lte"}
-		if !slices.Contains(supportedDateTimeOperators, filter.Operator) {
-			return nil, wrapBadOperatorError(filter.Operator, filter.Name)
+		if condition, ok := buildComparisonCondition(field, filter.Operator, filter.Value); ok {
+			return condition, nil
 		}
-		return goqu.Ex{columnName: goqu.Op{filter.Operator: filter.Value.(string)}}, nil
+		return nil, wrapBadOperatorError(filter.Operator, filter.Name)
 	}
 
 	// string columns
@@ -363,38 +365,38 @@ func (r OrgUsersRepository) buildNonRoleFilterCondition(filter rql.Filter) (goqu
 
 	switch filter.Operator {
 	case "empty":
-		return goqu.Or(goqu.I(columnName).IsNull(), goqu.I(columnName).Eq("")), nil
+		return goqu.Or(field.IsNull(), field.Eq("")), nil
 	case "notempty":
-		return goqu.And(goqu.I(columnName).IsNotNull(), goqu.I(columnName).Neq("")), nil
-	case "in", "notin":
-		return goqu.Ex{columnName: goqu.Op{filter.Operator: strings.Split(filter.Value.(string), ",")}}, nil
+		return goqu.And(field.IsNotNull(), field.Neq("")), nil
+	case "in":
+		return field.In(strings.Split(filter.Value.(string), ",")), nil
+	case "notin":
+		return field.NotIn(strings.Split(filter.Value.(string), ",")), nil
 	// like/notlike are case-sensitive (SQL LIKE); ilike/notilike are case-insensitive
 	// (SQL ILIKE). The caller owns the wildcards (e.g. "%foo%") in every case — the
 	// DataTable filter sends them pre-wrapped.
 	case "like":
-		return goqu.Cast(goqu.I(columnName), "TEXT").Like(filter.Value.(string)), nil
+		return goqu.Cast(field, "TEXT").Like(filter.Value.(string)), nil
 	case "notlike":
-		return goqu.Cast(goqu.I(columnName), "TEXT").NotLike(filter.Value.(string)), nil
+		return goqu.Cast(field, "TEXT").NotLike(filter.Value.(string)), nil
 	case "ilike":
-		return goqu.Cast(goqu.I(columnName), "TEXT").ILike(filter.Value.(string)), nil
+		return goqu.Cast(field, "TEXT").ILike(filter.Value.(string)), nil
 	case "notilike":
-		return goqu.Cast(goqu.I(columnName), "TEXT").NotILike(filter.Value.(string)), nil
-	case "eq", "neq":
-		return goqu.Ex{columnName: goqu.Op{filter.Operator: filter.Value.(string)}}, nil
+		return goqu.Cast(field, "TEXT").NotILike(filter.Value.(string)), nil
+	case "eq":
+		return field.Eq(filter.Value.(string)), nil
+	case "neq":
+		return field.Neq(filter.Value.(string)), nil
 	default:
 		return nil, wrapBadOperatorError(filter.Operator, filter.Name)
 	}
 }
 
-func (r OrgUsersRepository) getNonRoleColumnName(filterName string) string {
-	switch filterName {
-	case COLUMN_NAME, COLUMN_TITLE, COLUMN_EMAIL, COLUMN_STATE:
-		return fmt.Sprintf("%s.%s", TABLE_USERS, filterName)
-	case COLUMN_ORG_JOINED_DATE:
-		return fmt.Sprintf("%s.%s", TABLE_POLICIES, COLUMN_POLICY_CREATED_AT)
-	default:
-		return filterName
+func (r OrgUsersRepository) getNonRoleField(filterName string) searchField {
+	if filterName == COLUMN_ORG_JOINED_DATE {
+		return goqu.I(TABLE_POLICIES + "." + COLUMN_POLICY_CREATED_AT)
 	}
+	return userField(filterName)
 }
 
 func (r OrgUsersRepository) addRQLSearchInQuery(query *goqu.SelectDataset, rql *rql.Query) (*goqu.SelectDataset, error) {
@@ -444,5 +446,5 @@ func (r OrgUsersRepository) addRQLSortInQuery(query *goqu.SelectDataset, rql *rq
 		default:
 		}
 	}
-	return query, nil
+	return query.OrderAppend(goqu.I(TABLE_USERS + "." + COLUMN_ID).Asc()), nil
 }

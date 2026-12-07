@@ -48,6 +48,7 @@ export const UsersList = ({ onExportUsers, onNavigateToUser }: UsersListProps) =
     defaultSort: DEFAULT_SORT,
     transformOptions: {
       fieldNameMapping: {
+        title: "display_name",
         createdAt: "created_at",
         updatedAt: "updated_at",
       },

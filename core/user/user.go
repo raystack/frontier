@@ -38,15 +38,28 @@ type Repository interface {
 }
 
 type User struct {
-	ID        string `rql:"name=id,type=string"`
-	Name      string `rql:"name=name,type=string"`
-	Email     string `rql:"name=email,type=string"`
-	State     State  `rql:"name=state,type=string"`
-	Avatar    string `rql:"name=avatar,type=string"`
-	Title     string `rql:"name=title,type=string"`
+	ID        string
+	Name      string
+	Email     string
+	State     State
+	Avatar    string
+	Title     string
 	Metadata  metadata.Metadata
-	CreatedAt time.Time `rql:"name=created_at,type=datetime"`
-	UpdatedAt time.Time `rql:"name=updated_at,type=datetime"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type SearchFields struct {
+	ID          string    `rql:"name=id,type=string"`
+	Name        string    `rql:"name=name,type=string"`
+	Email       string    `rql:"name=email,type=string"`
+	State       string    `rql:"name=state,type=string"`
+	Avatar      string    `rql:"name=avatar,type=string"`
+	Title       string    `rql:"name=title,type=string"`
+	Metadata    string    `rql:"name=metadata,type=string"`
+	DisplayName string    `rql:"name=display_name,type=string"`
+	CreatedAt   time.Time `rql:"name=created_at,type=datetime"`
+	UpdatedAt   time.Time `rql:"name=updated_at,type=datetime"`
 }
 
 type AccessPair struct {

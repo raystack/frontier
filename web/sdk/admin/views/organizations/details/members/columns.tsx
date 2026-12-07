@@ -17,6 +17,7 @@ import styles from "./members.module.css";
 import { DotsHorizontalIcon, UpdateIcon } from "@radix-ui/react-icons";
 import { DeleteIcon } from "~/admin/assets/icons/DeleteIcon";
 import { formatTimestamp, TimeStamp } from "~/admin/utils/connect-timestamp";
+import { getUserName } from "~/admin/views/users/util";
 
 const MemberStates = {
   enabled: "Active",
@@ -61,6 +62,7 @@ export const getColumns = ({
         header: styles["name-column"],
       },
       cell: ({ row }) => {
+        const name = getUserName(row.original);
         const nameInitial =
           row.original.title?.[0] || row?.original?.email?.[0];
         const avatarColor = getAvatarColor(row?.original?.id || "");
@@ -71,7 +73,7 @@ export const getColumns = ({
               fallback={nameInitial}
               color={avatarColor}
             />
-            <Text>{row.original.title || "-"}</Text>
+            <Text>{name || "-"}</Text>
           </Flex>
         );
       },
