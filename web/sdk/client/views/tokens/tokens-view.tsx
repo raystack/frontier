@@ -259,7 +259,7 @@ export function TokensView() {
             </Flex>
             <Flex gap={3} align="center">
               <Text size="micro" variant="tertiary">
-                Used token
+                Used credit
               </Text>
               {isLoading ? (
                 <Skeleton height="var(--rs-line-height-micro)" width="48px" />
