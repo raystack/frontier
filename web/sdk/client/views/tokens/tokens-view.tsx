@@ -215,7 +215,7 @@ export function TokensView() {
             />
             <Flex direction="column" gap={2}>
               <Text size="mini" weight="medium" variant="secondary">
-                {isPostpaid ? 'Available Limit' : 'Available tokens'}
+                {isPostpaid ? 'Available Tokens' : 'Available tokens'}
               </Text>
               {isLoading ? (
                 <Skeleton height="var(--rs-line-height-t2)" width="120px" />
@@ -259,7 +259,7 @@ export function TokensView() {
             </Flex>
             <Flex gap={3} align="center">
               <Text size="micro" variant="tertiary">
-                Used credit
+                Used Credit
               </Text>
               {isLoading ? (
                 <Skeleton height="var(--rs-line-height-micro)" width="48px" />
