@@ -1,9 +1,10 @@
 import {
   IntervalKeys,
+  IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
 import { getPlanPrice, makePlanSlug } from '~/client/utils';
-import { Plan } from '@raystack/proton/frontier';
+import { Feature, Plan } from '@raystack/proton/frontier';
 
 export function groupPlansPricingByInterval(plans: Plan[]) {
   const plansMap: Record<string, PlanIntervalPricing> = {};
@@ -51,4 +52,24 @@ export function groupPlansPricingByInterval(plans: Plan[]) {
   });
 
   return Object.values(plansMap);
+}
+
+export function hasTrial(intervals: IntervalPricingWithPlan[]): boolean {
+  return intervals.some(interval => Number(interval.trialDays) > 0);
+}
+
+export function getFeatureRows(features: Feature[]): Feature[] {
+  const featureTitleMap = features.reduce(
+    (acc, f) => {
+      acc[f.title || ''] = f;
+      return acc;
+    },
+    {} as Record<string, Feature>
+  );
+  const weightage = (f: Feature) =>
+    (f.metadata as Record<string, number>)?.weightage || features.length;
+
+  return Object.values(featureTitleMap)
+    .sort((f1, f2) => weightage(f1) - weightage(f2))
+    .filter(f => Boolean(f.title));
 }
