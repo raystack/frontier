@@ -215,7 +215,7 @@ export function TokensView() {
             />
             <Flex direction="column" gap={2}>
               <Text size="mini" weight="medium" variant="secondary">
-                {isPostpaid ? 'Available Tokens' : 'Available tokens'}
+                Available Tokens
               </Text>
               {isLoading ? (
                 <Skeleton height="var(--rs-line-height-t2)" width="120px" />
