@@ -23,7 +23,7 @@ import {
   IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
-import type { PlanActionSlotContext, Slot } from '~/shared/types';
+import type { PlanActionButtonContext, Slot } from '~/shared/types';
 import styles from './plan-card.module.css';
 
 export interface PlanCardProps {
@@ -33,7 +33,7 @@ export interface PlanCardProps {
   onIntervalChange: (interval: IntervalKeys) => void;
   allowAction: boolean;
   onConfirmPlanChange?: (payload: { planId: string; amount?: number; currency?: string }) => void;
-  actionSlot?: Slot<PlanActionSlotContext>;
+  actionSlot?: Slot<PlanActionButtonContext>;
 }
 
 export function PlanCard({
@@ -129,8 +129,7 @@ export function PlanCard({
   const renderAction = () => {
     const custom = actionSlot?.({
       kind: action.kind,
-      planId: selectedIntervalPricing?.planId ?? '',
-      planName: selectedIntervalPricing?.planName ?? '',
+      plan: selectedIntervalPricing?.plan,
       onClick: onPlanActionClick
     });
     if (custom !== undefined) return custom;

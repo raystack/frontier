@@ -55,7 +55,7 @@ export type {
   FrontierProviderSlots,
   DeleteBlocker,
   DeleteBlockedContext,
-  PlanActionSlotContext
+  PlanActionButtonContext
 } from '../shared/types';
 
 export { PREFERENCE_OPTIONS } from './utils/constants';
