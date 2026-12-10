@@ -54,7 +54,8 @@ export type {
   FrontierClientCustomizationOptions,
   FrontierProviderSlots,
   DeleteBlocker,
-  DeleteBlockedContext
+  DeleteBlockedContext,
+  PlanActionSlotContext
 } from '../shared/types';
 
 export { PREFERENCE_OPTIONS } from './utils/constants';

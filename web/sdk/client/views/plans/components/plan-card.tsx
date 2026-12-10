@@ -23,6 +23,7 @@ import {
   IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
+import type { PlanActionSlotContext, Slot } from '~/shared/types';
 import styles from './plan-card.module.css';
 
 export interface PlanCardProps {
@@ -32,6 +33,7 @@ export interface PlanCardProps {
   onIntervalChange: (interval: IntervalKeys) => void;
   allowAction: boolean;
   onConfirmPlanChange?: (payload: { planId: string; amount?: number; currency?: string }) => void;
+  actionSlot?: Slot<PlanActionSlotContext>;
 }
 
 export function PlanCard({
@@ -40,7 +42,8 @@ export function PlanCard({
   selectedInterval,
   onIntervalChange,
   allowAction,
-  onConfirmPlanChange
+  onConfirmPlanChange,
+  actionSlot
 }: PlanCardProps) {
   const { config } = useFrontier();
 
@@ -89,6 +92,7 @@ export function PlanCard({
 
     if (isCurrentPlanSelectedPlan || isCurrentPlanBasePlan) {
       return {
+        kind: 'current',
         disabled: true,
         btnLabel: 'Current',
         btnLoadingLabel: 'Current',
@@ -122,10 +126,34 @@ export function PlanCard({
     });
   }, [onConfirmPlanChange, selectedIntervalPricing]);
 
+  const renderAction = () => {
+    const custom = actionSlot?.({
+      kind: action.kind,
+      planId: selectedIntervalPricing?.planId ?? '',
+      planName: selectedIntervalPricing?.planName ?? '',
+      onClick: onPlanActionClick
+    });
+    if (custom !== undefined) return custom;
+
+    return (
+      <Button
+        variant={action.btnVariant}
+        color={action.btnColor}
+        size={action.btnSize}
+        className={styles.actionBtn}
+        onClick={onPlanActionClick}
+        disabled={action?.disabled}
+        data-test-id={`frontier-sdk-plan-action-button-${plan?.slug}`}
+      >
+        {action.btnLabel}
+      </Button>
+    );
+  };
+
   const isFree = !selectedIntervalPricing?.amount;
 
   // Trial logic
-  const isUpgrade = action.btnLabel === 'Upgrade';
+  const isUpgrade = action.kind === 'upgrade';
   const planHasTrial = useMemo(
     () => plans.some(p => Number(p.trialDays) > 0),
     [plans]
@@ -193,19 +221,7 @@ export function PlanCard({
       </Flex>
 
       <Flex direction="column" gap={5} align="end">
-        {allowAction ? (
-          <Button
-            variant={action.btnVariant}
-            color={action.btnColor}
-            size={action.btnSize}
-            className={styles.actionBtn}
-            onClick={onPlanActionClick}
-            disabled={action?.disabled}
-            data-test-id={`frontier-sdk-plan-action-button-${plan?.slug}`}
-          >
-            {action.btnLabel}
-          </Button>
-        ) : null}
+        {allowAction ? renderAction() : null}
         {planIntervals.length > 1 ? (
           <Tabs
             value={selectedInterval}

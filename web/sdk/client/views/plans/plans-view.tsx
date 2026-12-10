@@ -23,6 +23,7 @@ import { UpcomingPlanChangeBanner } from '~/client/views/billing/components/upco
 import { groupPlansPricingByInterval } from './helpers';
 import { IntervalKeys, IntervalPricingWithPlan } from '~/src/types';
 import { PlanCard } from './components/plan-card';
+import type { PlanActionSlotContext, Slot } from '~/shared/types';
 import { FeatureTable } from './components/feature-table';
 import {
   ConfirmPlanChangeDialog,
@@ -33,7 +34,17 @@ import styles from './plans-view.module.css';
 const confirmPlanChangeHandle =
   Dialog.createHandle<ConfirmPlanChangePayload>();
 
-export function PlansView() {
+export interface PlansViewProps {
+  slots?: {
+    /**
+     * Replaces the action button on each plan card. Return undefined to keep
+     * the default button, or null to render nothing.
+     */
+    planAction?: Slot<PlanActionSlotContext>;
+  };
+}
+
+export function PlansView({ slots }: PlansViewProps = {}) {
   const {
     config,
     activeSubscription,
@@ -186,6 +197,7 @@ export function PlansView() {
             onConfirmPlanChange={payload =>
               confirmPlanChangeHandle.openWithPayload(payload)
             }
+            actionSlot={slots?.planAction}
           />
         ))}
       </Flex>
