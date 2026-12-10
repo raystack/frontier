@@ -107,8 +107,6 @@ func TestService_Apply_RejectsInactivePlan(t *testing.T) {
 	require.ErrorIs(t, err, plan.ErrPlanInactive)
 }
 
-// paidPlan is an active monthly plan with one paid price, so a checkout for it
-// reaches the billing provider.
 func paidPlan(trialDays int64) plan.Plan {
 	return plan.Plan{
 		ID:        "plan-1",
@@ -145,7 +143,6 @@ func newServiceWithStripe(t *testing.T, p plan.Plan) (*Service, *stripemock.Back
 	}, backend
 }
 
-// A plan offers a trial only when its trial days are above zero.
 func TestService_Create_TrialDays(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -172,7 +169,6 @@ func TestService_Create_TrialDays(t *testing.T) {
 	}
 }
 
-// Apply follows the same trial rule when it creates the subscription directly.
 func TestService_Apply_TrialDays(t *testing.T) {
 	tests := []struct {
 		name      string
