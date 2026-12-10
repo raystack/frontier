@@ -1,7 +1,6 @@
 import React from 'react';
 import { BasePlan } from '../src/types';
 import { ThemeProviderProps } from '@raystack/apsara';
-import type { Plan } from '@raystack/proton/frontier';
 
 /**
  * A render-prop slot: receives a context object (shape defined per view/slot)
@@ -100,12 +99,6 @@ export type DeleteBlockedContext = DeleteBlockedPayload & {
 };
 
 export type PlanActionKind = 'current' | 'upgrade' | 'downgrade' | 'change';
-
-export interface PlanActionButtonContext {
-  kind: PlanActionKind;
-  plan: Plan;
-  onClick: () => void;
-}
 
 export interface FrontierProviderSlots {
   deleteBlockedDialog?: Slot<DeleteBlockedContext>;

@@ -35,6 +35,7 @@ export {
   ServiceAccountDetailsView
 } from './views/service-accounts';
 export { PlansView } from './views/plans';
+export type { PlanActionButtonContext } from './views/plans';
 export { PatsView, PATDetailsView } from './views/pat';
 export { CreateOrganizationView } from './views/create-organization';
 
@@ -54,8 +55,7 @@ export type {
   FrontierClientCustomizationOptions,
   FrontierProviderSlots,
   DeleteBlocker,
-  DeleteBlockedContext,
-  PlanActionButtonContext
+  DeleteBlockedContext
 } from '../shared/types';
 
 export { PREFERENCE_OPTIONS } from './utils/constants';

@@ -23,7 +23,8 @@ import { UpcomingPlanChangeBanner } from '~/client/views/billing/components/upco
 import { groupPlansPricingByInterval } from './helpers';
 import { IntervalKeys, IntervalPricingWithPlan } from '~/src/types';
 import { PlanCard } from './components/plan-card';
-import type { PlanActionButtonContext, Slot } from '~/shared/types';
+import type { Slot } from '~/shared/types';
+import type { PlanActionButtonContext } from './types';
 import { FeatureTable } from './components/feature-table';
 import {
   ConfirmPlanChangeDialog,

@@ -23,7 +23,8 @@ import {
   IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
-import type { PlanActionButtonContext, Slot } from '~/shared/types';
+import type { Slot } from '~/shared/types';
+import type { PlanActionButtonContext } from '../types';
 import styles from './plan-card.module.css';
 
 export interface PlanCardProps {
