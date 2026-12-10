@@ -124,12 +124,13 @@ export function PlanCard({
   ]);
 
   const onPlanActionClick = useCallback(() => {
+    if (action.kind === 'current') return;
     onConfirmPlanChange?.({
       planId: selectedIntervalPricing?.planId,
       amount: selectedIntervalPricing?.amount,
       currency: selectedIntervalPricing?.currency
     });
-  }, [onConfirmPlanChange, selectedIntervalPricing]);
+  }, [action.kind, onConfirmPlanChange, selectedIntervalPricing]);
 
   const renderAction = () => {
     const custom = planActionButton?.({
