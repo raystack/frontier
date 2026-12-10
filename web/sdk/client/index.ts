@@ -35,7 +35,6 @@ export {
   ServiceAccountDetailsView
 } from './views/service-accounts';
 export { PlansView } from './views/plans';
-export type { PlanActionButtonContext } from './views/plans';
 export { PatsView, PATDetailsView } from './views/pat';
 export { CreateOrganizationView } from './views/create-organization';
 

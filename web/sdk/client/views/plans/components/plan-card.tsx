@@ -23,8 +23,8 @@ import {
   IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
-import type { Slot } from '~/shared/types';
-import type { PlanActionButtonContext } from '../types';
+import type { Plan } from '@raystack/proton/frontier';
+import type { PlanActionKind, Slot } from '~/shared/types';
 import styles from './plan-card.module.css';
 
 export interface PlanCardProps {
@@ -34,7 +34,11 @@ export interface PlanCardProps {
   onIntervalChange: (interval: IntervalKeys) => void;
   allowAction: boolean;
   onConfirmPlanChange?: (payload: { planId: string; amount?: number; currency?: string }) => void;
-  actionSlot?: Slot<PlanActionButtonContext>;
+  planActionButton?: Slot<{
+    kind: PlanActionKind;
+    plan: Plan;
+    onClick: () => void;
+  }>;
 }
 
 export function PlanCard({
@@ -44,7 +48,7 @@ export function PlanCard({
   onIntervalChange,
   allowAction,
   onConfirmPlanChange,
-  actionSlot
+  planActionButton
 }: PlanCardProps) {
   const { config } = useFrontier();
 
@@ -128,7 +132,7 @@ export function PlanCard({
   }, [onConfirmPlanChange, selectedIntervalPricing]);
 
   const renderAction = () => {
-    const custom = actionSlot?.({
+    const custom = planActionButton?.({
       kind: action.kind,
       plan: selectedIntervalPricing?.plan,
       onClick: onPlanActionClick

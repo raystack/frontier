@@ -22,9 +22,7 @@ import { ViewHeader } from '~/client/components/view-header';
 import { UpcomingPlanChangeBanner } from '~/client/views/billing/components/upcoming-plan-change-banner';
 import { groupPlansPricingByInterval } from './helpers';
 import { IntervalKeys, IntervalPricingWithPlan } from '~/src/types';
-import { PlanCard } from './components/plan-card';
-import type { Slot } from '~/shared/types';
-import type { PlanActionButtonContext } from './types';
+import { PlanCard, type PlanCardProps } from './components/plan-card';
 import { FeatureTable } from './components/feature-table';
 import {
   ConfirmPlanChangeDialog,
@@ -41,7 +39,7 @@ export interface PlansViewProps {
      * Replaces the action button on each plan card. Return undefined to keep
      * the default button, or null to render nothing.
      */
-    planActionButton?: Slot<PlanActionButtonContext>;
+    planActionButton?: PlanCardProps['planActionButton'];
   };
 }
 
@@ -198,7 +196,7 @@ export function PlansView({ slots }: PlansViewProps = {}) {
             onConfirmPlanChange={payload =>
               confirmPlanChangeHandle.openWithPayload(payload)
             }
-            actionSlot={slots?.planActionButton}
+            planActionButton={slots?.planActionButton}
           />
         ))}
       </Flex>
