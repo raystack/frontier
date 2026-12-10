@@ -36,10 +36,10 @@ const confirmPlanChangeHandle =
 export interface PlansViewProps {
   slots?: {
     /**
-     * Replaces the action button on each plan card. Return undefined to keep
-     * the default button, or null to render nothing.
+     * Replaces each plan card. Return undefined to keep the default card, or
+     * null to render nothing.
      */
-    planActionButton?: PlanCardProps['planActionButton'];
+    planCard?: PlanCardProps['planCard'];
   };
 }
 
@@ -196,7 +196,7 @@ export function PlansView({ slots }: PlansViewProps = {}) {
             onConfirmPlanChange={payload =>
               confirmPlanChangeHandle.openWithPayload(payload)
             }
-            planActionButton={slots?.planActionButton}
+            planCard={slots?.planCard}
           />
         ))}
       </Flex>

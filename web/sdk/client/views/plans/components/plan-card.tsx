@@ -34,9 +34,13 @@ export interface PlanCardProps {
   onIntervalChange: (interval: IntervalKeys) => void;
   allowAction: boolean;
   onConfirmPlanChange?: (payload: { planId: string; amount?: number; currency?: string }) => void;
-  planActionButton?: Slot<{
+  planCard?: Slot<{
     kind: PlanActionKind;
     plan: Plan;
+    allowAction: boolean;
+    intervals: IntervalKeys[];
+    selectedInterval: IntervalKeys;
+    onIntervalChange: (interval: IntervalKeys) => void;
     onClick: () => void;
   }>;
 }
@@ -48,7 +52,7 @@ export function PlanCard({
   onIntervalChange,
   allowAction,
   onConfirmPlanChange,
-  planActionButton
+  planCard
 }: PlanCardProps) {
   const { config } = useFrontier();
 
@@ -132,29 +136,6 @@ export function PlanCard({
     });
   }, [action.kind, onConfirmPlanChange, selectedIntervalPricing]);
 
-  const renderAction = () => {
-    const custom = planActionButton?.({
-      kind: action.kind,
-      plan: selectedIntervalPricing?.plan,
-      onClick: onPlanActionClick
-    });
-    if (custom !== undefined) return custom;
-
-    return (
-      <Button
-        variant={action.btnVariant}
-        color={action.btnColor}
-        size={action.btnSize}
-        className={styles.actionBtn}
-        onClick={onPlanActionClick}
-        disabled={action?.disabled}
-        data-test-id={`frontier-sdk-plan-action-button-${plan?.slug}`}
-      >
-        {action.btnLabel}
-      </Button>
-    );
-  };
-
   const isFree = !selectedIntervalPricing?.amount;
 
   // Trial logic
@@ -199,6 +180,17 @@ export function PlanCard({
     });
   }, [checkoutPlan, selectedIntervalPricing?.planId]);
 
+  const customCard = planCard?.({
+    kind: action.kind,
+    plan: selectedIntervalPricing?.plan,
+    allowAction,
+    intervals: planIntervals,
+    selectedInterval,
+    onIntervalChange,
+    onClick: onPlanActionClick
+  });
+  if (customCard !== undefined) return <>{customCard}</>;
+
   return (
     <Flex direction="column" gap={6} className={styles.card}>
       <Flex direction="column" gap={3}>
@@ -226,7 +218,19 @@ export function PlanCard({
       </Flex>
 
       <Flex direction="column" gap={5} align="end">
-        {allowAction ? renderAction() : null}
+        {allowAction ? (
+          <Button
+            variant={action.btnVariant}
+            color={action.btnColor}
+            size={action.btnSize}
+            className={styles.actionBtn}
+            onClick={onPlanActionClick}
+            disabled={action?.disabled}
+            data-test-id={`frontier-sdk-plan-action-button-${plan?.slug}`}
+          >
+            {action.btnLabel}
+          </Button>
+        ) : null}
         {planIntervals.length > 1 ? (
           <Tabs
             value={selectedInterval}
