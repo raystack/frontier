@@ -41,7 +41,7 @@ export interface PlanCardProps {
     intervals: IntervalKeys[];
     selectedInterval: IntervalKeys;
     onIntervalChange: (interval: IntervalKeys) => void;
-    onClick: () => void;
+    onChangePlan: () => void;
   }>;
 }
 
@@ -187,9 +187,15 @@ export function PlanCard({
     intervals: planIntervals,
     selectedInterval,
     onIntervalChange,
-    onClick: onPlanActionClick
+    onChangePlan: onPlanActionClick
   });
-  if (customCard !== undefined) return <>{customCard}</>;
+  if (customCard !== undefined) {
+    return (
+      <Flex direction="column" className={styles.customCard}>
+        {customCard}
+      </Flex>
+    );
+  }
 
   return (
     <Flex direction="column" gap={6} className={styles.card}>

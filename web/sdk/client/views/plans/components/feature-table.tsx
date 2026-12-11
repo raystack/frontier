@@ -15,11 +15,13 @@ import styles from './feature-table.module.css';
 
 /*
  * Normalises a feature cell value to a string.
- * - Falsy values (missing, '', false, 0) become ''.
- * - Plain values go through String(), so lowercasing a number or boolean doesn't throw.
+ * - Missing values (undefined, null) and false become ''.
+ * - Other values go through String(), so 0 shows as "0" and lowercasing a number or boolean doesn't throw.
  */
 function normalizeFeatureValue(value: unknown): string {
-  return value ? String(value) : '';
+  return value === undefined || value === null || value === false
+    ? ''
+    : String(value);
 }
 
 /*
@@ -30,11 +32,6 @@ function getFeatureInfo(feature: Feature): string {
   const info = feature.metadata?.info;
   return typeof info === 'string' ? info.trim() : '';
 }
-
-const FEATURE_VALUE_ICONS: Record<string, { src: string; alt: string }> = {
-  true: { src: checkCircle as unknown as string, alt: 'available' },
-  false: { src: crossCircle as unknown as string, alt: 'unavailable' }
-};
 
 interface FeatureValueCellProps {
   feature: string;
@@ -47,12 +44,24 @@ function FeatureValueCell({ feature, plan }: FeatureValueCellProps) {
     .map(name => get(planFeature.metadata, name))
     .filter(value => value !== undefined);
   const value = normalizeFeatureValue(productMetaDataFeatureValues?.[0]);
-  const icon = FEATURE_VALUE_ICONS[value.toLowerCase() || 'false'];
+  const normalizedValue = value.toLowerCase();
+  const isAvailable = normalizedValue === 'true';
+  const isUnavailable = !normalizedValue || normalizedValue === 'false';
 
   return (
     <Flex className={`${styles.cell} ${styles.valueCell}`}>
-      {icon ? (
-        <Image src={icon.src} alt={icon.alt} className={styles.valueIcon} />
+      {isAvailable ? (
+        <Image
+          src={checkCircle as unknown as string}
+          alt="available"
+          className={styles.valueIcon}
+        />
+      ) : isUnavailable ? (
+        <Image
+          src={crossCircle as unknown as string}
+          alt="unavailable"
+          className={styles.valueIcon}
+        />
       ) : (
         <Text size="regular" variant="secondary" style={{ textAlign: 'center', flex: 1 }}>
           {value}

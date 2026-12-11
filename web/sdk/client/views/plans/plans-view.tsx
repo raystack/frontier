@@ -37,7 +37,7 @@ export interface PlansViewProps {
   slots?: {
     /**
      * Replaces each plan card. Return undefined to keep the default card, or
-     * null to render nothing.
+     * null to leave the card's column empty.
      */
     planCard?: PlanCardProps['planCard'];
   };
