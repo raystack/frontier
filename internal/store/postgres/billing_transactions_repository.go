@@ -99,8 +99,7 @@ func (r BillingTransactionRepository) withRetry(ctx context.Context, fn func() e
 			return nil
 		}
 
-		var pqErr *pgconn.PgError
-		if errors.As(err, &pqErr) {
+		if pqErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 			// Retry on serialization failures or deadlocks
 			if pqErr.Code == serializationFailureCode || pqErr.Code == deadlockDetectedCode {
 				lastErr = err
@@ -226,8 +225,7 @@ func (r BillingTransactionRepository) createTransactionEntry(ctx context.Context
 	if err = r.dbc.WithTimeout(ctx, TABLE_BILLING_TRANSACTIONS, "Create", func(ctx context.Context) error {
 		return tx.QueryRowxContext(ctx, query, params...).StructScan(model)
 	}); err != nil {
-		var pqErr *pgconn.PgError
-		if errors.As(err, &pqErr) && (pqErr.Code == "23505") {
+		if pqErr, ok := errors.AsType[*pgconn.PgError](err); ok && (pqErr.Code == "23505") {
 			if pqErr.ConstraintName == "billing_transactions_pkey" {
 				return credit.ErrAlreadyApplied
 			}

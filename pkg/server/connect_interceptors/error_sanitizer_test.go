@@ -97,8 +97,8 @@ func TestUnaryConnectErrorSanitizerInterceptor(t *testing.T) {
 				t.Fatal("expected error, got nil")
 			}
 
-			var connectErr *connect.Error
-			if !errors.As(err, &connectErr) {
+			connectErr, ok := errors.AsType[*connect.Error](err)
+			if !ok {
 				t.Fatalf("expected *connect.Error, got %T", err)
 			}
 			if connectErr.Code() != tt.wantCode {

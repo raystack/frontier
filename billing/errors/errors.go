@@ -49,15 +49,15 @@ func TranslateStripeError(err error) error {
 		return nil
 	}
 
-	var stripeErr *stripe.Error
-	if !errors.As(err, &stripeErr) {
+	stripeErr, ok := errors.AsType[*stripe.Error](err)
+	if !ok {
 		// a canceled request is the caller's doing, not a provider outage
 		if errors.Is(err, context.Canceled) {
 			return err
 		}
-		var urlErr *url.Error
-		var netErr net.Error
-		if errors.As(err, &urlErr) || errors.As(err, &netErr) {
+		_, isURLErr := errors.AsType[*url.Error](err)
+		_, isNetErr := errors.AsType[net.Error](err)
+		if isURLErr || isNetErr {
 			return &ProviderError{
 				Kind:    ErrProviderUnavailable,
 				Message: "could not reach the billing provider",

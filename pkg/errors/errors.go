@@ -10,6 +10,12 @@ var (
 	New = errors.New
 )
 
+// AsType calls errors.AsType. It is a function, not a var like the ones above,
+// because Go cannot store a generic function in a var.
+func AsType[E error](err error) (E, bool) {
+	return errors.AsType[E](err)
+}
+
 var (
 	ErrUnauthenticated     = errors.New("not authenticated")
 	ErrForbidden           = errors.New("not authorized")

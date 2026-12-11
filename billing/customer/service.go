@@ -137,8 +137,7 @@ func (s *Service) RegisterToProvider(ctx context.Context, customer Customer) (*s
 		TestClock: customer.StripeTestClockID,
 	})
 	if err != nil {
-		var stripeErr *stripe.Error
-		if errors.As(err, &stripeErr) && stripeErr.Code == stripe.ErrorCodeParameterMissing {
+		if stripeErr, ok := errors.AsType[*stripe.Error](err); ok && stripeErr.Code == stripe.ErrorCodeParameterMissing {
 			return nil, fmt.Errorf("missing parameter while registering to biller: %s: %w", stripeErr.Msg, err)
 		}
 		return nil, fmt.Errorf("failed to register in billing provider: %w", billingerrors.TranslateStripeError(err))
@@ -194,8 +193,7 @@ func (s *Service) Update(ctx context.Context, customer Customer) (Customer, erro
 		},
 	})
 	if err != nil {
-		var stripeErr *stripe.Error
-		if errors.As(err, &stripeErr) && stripeErr.Code == stripe.ErrorCodeParameterMissing {
+		if stripeErr, ok := errors.AsType[*stripe.Error](err); ok && stripeErr.Code == stripe.ErrorCodeParameterMissing {
 			return Customer{}, fmt.Errorf("missing parameter while registering to biller: %s: %w", stripeErr.Msg, err)
 		}
 		return Customer{}, fmt.Errorf("failed to register in billing provider: %w", billingerrors.TranslateStripeError(err))

@@ -211,10 +211,10 @@ func TestConnectHandler_ListProducts(t *testing.T) {
 			got, err := h.ListProducts(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -448,10 +448,10 @@ func TestConnectHandler_GetProduct(t *testing.T) {
 			got, err := h.GetProduct(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -620,10 +620,10 @@ func TestConnectHandler_CreateProduct(t *testing.T) {
 			got, err := h.CreateProduct(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -893,10 +893,10 @@ func TestConnectHandler_UpdateProduct(t *testing.T) {
 			got, err := h.UpdateProduct(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -1021,10 +1021,10 @@ func TestConnectHandler_ListFeatures(t *testing.T) {
 			got, err := h.ListFeatures(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -1153,10 +1153,10 @@ func TestConnectHandler_GetFeature(t *testing.T) {
 			got, err := h.GetFeature(context.Background(), tt.req)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Equal(t, tt.wantErrMsg.Error(), connectErr.Message())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
