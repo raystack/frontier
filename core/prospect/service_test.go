@@ -270,12 +270,12 @@ func TestService_CreatedEvent(t *testing.T) {
 		ID:       "5d1e7c6a-3b1f-4c55-9a7e-2f4b6d1c9e30",
 		Name:     "Riya Sharma",
 		Email:    "riya@acme.com",
-		Activity: "contact_sales",
-		Source:   "plans_page",
+		Activity: "signup",
+		Source:   "website",
 		Status:   prospect.Subscribed,
 		UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
 		OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
-		Metadata: metadata.Metadata{"solution": "methane-monitoring", "tags": []any{"a", "b"}},
+		Metadata: metadata.Metadata{"referrer": "blog", "tags": []any{"a", "b"}},
 	}
 
 	t.Run("a saved prospect writes app.prospect.created", func(t *testing.T) {
@@ -294,12 +294,12 @@ func TestService_CreatedEvent(t *testing.T) {
 		assert.Equal(t, map[string]string{
 			"email":             "riya@acme.com",
 			"name":              "Riya Sharma",
-			"activity":          "contact_sales",
-			"source":            "plans_page",
+			"activity":          "signup",
+			"source":            "website",
 			"status":            "subscribed",
 			"user_id":           saved.UserID,
 			"org_id":            saved.OrgID,
-			"metadata.solution": "methane-monitoring",
+			"metadata.referrer": "blog",
 			"metadata.tags":     `["a","b"]`,
 		}, got.Metadata)
 	})
