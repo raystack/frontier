@@ -11,6 +11,7 @@ import {
 } from '@raystack/apsara';
 import { useFrontier } from '~/client/contexts/FrontierContext';
 import { usePlans } from '../hooks/use-plans';
+import { hasTrial } from '../helpers';
 import { PlanChangeAction, getPlanChangeAction } from '~/client/utils';
 import {
   DEFAULT_DATE_SHORT_FORMAT,
@@ -126,10 +127,7 @@ export function PlanCard({
 
   // Trial logic
   const isUpgrade = action.btnLabel === 'Upgrade';
-  const planHasTrial = useMemo(
-    () => plans.some(p => Number(p.trialDays) > 0),
-    [plans]
-  );
+  const planHasTrial = useMemo(() => hasTrial(plans), [plans]);
   const planIds = useMemo(() => plans.map(p => p.planId), [plans]);
 
   useEffect(() => {
