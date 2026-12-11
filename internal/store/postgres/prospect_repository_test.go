@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -151,6 +152,25 @@ func (s *ProspectRepositoryTestSuite) TestCreate() {
 				Email:    "test@example.com",
 				Activity: "newsletter",
 				Status:   prospect.Subscribed,
+				Metadata: metadata.Metadata{},
+			},
+		},
+		{
+			Description: "should save the user and workspace ids",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "member@example.com",
+				Activity: "contact_sales",
+				Status:   prospect.Subscribed,
+				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+				Metadata: metadata.Metadata{},
+			},
+			Expected: prospect.Prospect{
+				Email:    "member@example.com",
+				Activity: "contact_sales",
+				Status:   prospect.Subscribed,
+				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
 				Metadata: metadata.Metadata{},
 			},
 		},
@@ -552,6 +572,75 @@ func (s *ProspectRepositoryTestSuite) TestFailedWritesReturnTheirConnection() {
 	s.Require().ErrorIs(err, prospect.ErrInvalidUUID)
 
 	s.Equal(inUse, s.client.DB.Stats().InUse, "a failed write must give its connection back to the pool")
+}
+
+func (s *ProspectRepositoryTestSuite) TestEmailActivityIsUniqueOnlyForRowsWithoutUser() {
+	withUser := prospect.Prospect{Email: "repeat@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: uuid.NewString(), Metadata: metadata.Metadata{}}
+	withoutUser := prospect.Prospect{Email: "repeat@example.com", Activity: "contact_sales", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}
+
+	_, err := s.repository.Create(s.ctx, withUser)
+	s.Require().NoError(err)
+	_, err = s.repository.Create(s.ctx, withUser)
+	s.Require().NoError(err, "rows with a user can share an email and activity")
+	_, err = s.repository.Create(s.ctx, withoutUser)
+	s.Require().NoError(err, "rows with a user do not count against a row without one")
+	_, err = s.repository.Create(s.ctx, withoutUser)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+}
+
+func (s *ProspectRepositoryTestSuite) TestListFiltersByUserAndOrg() {
+	userA, userB, org := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	ids := map[string]string{}
+	for name, p := range map[string]prospect.Prospect{
+		"a":      {Email: "a@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: userA, OrgID: org, Metadata: metadata.Metadata{}},
+		"b":      {Email: "b@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: userB, Metadata: metadata.Metadata{}},
+		"public": {Email: "c@example.com", Activity: "contact_sales", Status: prospect.Subscribed, Metadata: metadata.Metadata{}},
+	} {
+		created, err := s.repository.Create(s.ctx, p)
+		s.Require().NoError(err)
+		ids[name] = created.ID
+	}
+
+	type testCase struct {
+		Description string
+		Filter      rql.Filter
+		Want        []string
+		ErrIs       error
+	}
+	var testCases = []testCase{
+		{Description: "user_id eq", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: userA}, Want: []string{"a"}},
+		{Description: "user_id eq an upper-case uuid", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: strings.ToUpper(userA)}, Want: []string{"a"}},
+		{Description: "user_id neq", Filter: rql.Filter{Name: "user_id", Operator: "neq", Value: userA}, Want: []string{"b"}},
+		{Description: "user_id in", Filter: rql.Filter{Name: "user_id", Operator: "in", Value: userA + "," + userB}, Want: []string{"a", "b"}},
+		{Description: "user_id notin", Filter: rql.Filter{Name: "user_id", Operator: "notin", Value: userA}, Want: []string{"b"}},
+		{Description: "user_id like a prefix", Filter: rql.Filter{Name: "user_id", Operator: "like", Value: userA[:8] + "%"}, Want: []string{"a"}},
+		{Description: "user_id notlike a prefix", Filter: rql.Filter{Name: "user_id", Operator: "notlike", Value: userA[:8] + "%"}, Want: []string{"b"}},
+		{Description: "org_id eq", Filter: rql.Filter{Name: "org_id", Operator: "eq", Value: org}, Want: []string{"a"}},
+		{Description: "user_id eq a value that is not a uuid", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: "not-a-uuid"}, ErrIs: prospect.ErrRepositoryBadInput},
+		{Description: "user_id in a list with a value that is not a uuid", Filter: rql.Filter{Name: "user_id", Operator: "in", Value: userA + ",not-a-uuid"}, ErrIs: prospect.ErrRepositoryBadInput},
+	}
+
+	for _, tc := range testCases {
+		s.Run(tc.Description, func() {
+			query := utils.NewRQLQuery("", defaultOffset, defaultLimit, []rql.Filter{tc.Filter}, []rql.Sort{}, []string{})
+			got, err := s.repository.List(s.ctx, query)
+			if tc.ErrIs != nil {
+				s.Require().ErrorIs(err, tc.ErrIs)
+				return
+			}
+			s.Require().NoError(err)
+			var want, gotIDs []string
+			for _, name := range tc.Want {
+				want = append(want, ids[name])
+			}
+			for _, p := range got.Prospects {
+				if p.Activity == "contact_sales" {
+					gotIDs = append(gotIDs, p.ID)
+				}
+			}
+			s.ElementsMatch(want, gotIDs)
+		})
+	}
 }
 
 func TestProspectRepository(t *testing.T) {

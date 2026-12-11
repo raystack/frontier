@@ -308,6 +308,40 @@ func TestHandler_ListProspects(t *testing.T) {
 			err:  connect.NewError(connect.CodeNotFound, prospect.ErrNotExist),
 		},
 		{
+			title: "should accept filters on user_id and org_id",
+			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
+				ps.On("List", mock.Anything, mock.Anything).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				return ctx
+			},
+			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{
+				Query: &frontierv1beta1.RQLRequest{Filters: []*frontierv1beta1.RQLFilter{
+					{Name: "user_id", Operator: "eq", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"}},
+					{Name: "org_id", Operator: "in", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90"}},
+				}},
+			}),
+			want: connect.NewResponse(&frontierv1beta1.ListProspectsResponse{
+				Pagination: &frontierv1beta1.RQLQueryPaginationResponse{},
+			}),
+			err: nil,
+		},
+		{
+			title: "should accept sorting by user_id and org_id",
+			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
+				ps.On("List", mock.Anything, mock.Anything).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				return ctx
+			},
+			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{
+				Query: &frontierv1beta1.RQLRequest{Sort: []*frontierv1beta1.RQLSort{
+					{Name: "user_id", Order: "asc"},
+					{Name: "org_id", Order: "desc"},
+				}},
+			}),
+			want: connect.NewResponse(&frontierv1beta1.ListProspectsResponse{
+				Pagination: &frontierv1beta1.RQLQueryPaginationResponse{},
+			}),
+			err: nil,
+		},
+		{
 			title: "should return success if prospect service return nil error",
 			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
 				ps.On("List", mock.Anything, mock.Anything).
