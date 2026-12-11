@@ -22,7 +22,7 @@ import { ViewHeader } from '~/client/components/view-header';
 import { UpcomingPlanChangeBanner } from '~/client/views/billing/components/upcoming-plan-change-banner';
 import { groupPlansPricingByInterval } from './helpers';
 import { IntervalKeys, IntervalPricingWithPlan } from '~/src/types';
-import { PlanCard } from './components/plan-card';
+import { PlanCard, type PlanCardProps } from './components/plan-card';
 import { FeatureTable } from './components/feature-table';
 import {
   ConfirmPlanChangeDialog,
@@ -33,7 +33,17 @@ import styles from './plans-view.module.css';
 const confirmPlanChangeHandle =
   Dialog.createHandle<ConfirmPlanChangePayload>();
 
-export function PlansView() {
+export interface PlansViewProps {
+  slots?: {
+    /**
+     * Replaces each plan card. Return undefined to keep the default card, or
+     * null to leave the card's column empty.
+     */
+    planCard?: PlanCardProps['planCard'];
+  };
+}
+
+export function PlansView({ slots }: PlansViewProps = {}) {
   const {
     config,
     activeSubscription,
@@ -186,6 +196,7 @@ export function PlansView() {
             onConfirmPlanChange={payload =>
               confirmPlanChangeHandle.openWithPayload(payload)
             }
+            planCard={slots?.planCard}
           />
         ))}
       </Flex>

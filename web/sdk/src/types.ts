@@ -66,6 +66,7 @@ export interface PlanMetadata extends Record<string, any> {
 }
 
 export interface IntervalPricingWithPlan extends IntervalPricing {
+  plan: Plan;
   planId: string;
   planName: string;
   interval: IntervalKeys;

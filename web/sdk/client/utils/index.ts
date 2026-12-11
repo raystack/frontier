@@ -18,6 +18,7 @@ import {
   Subscription
 } from '@raystack/proton/frontier';
 import { timestampToDayjs } from '../../utils/timestamp';
+import type { PlanActionKind } from '../../shared/types';
 import { create } from '@bufbuild/protobuf';
 
 export const AuthTooltipMessage =
@@ -62,6 +63,7 @@ export const getTrialingSubscription = (subscriptions: Subscription[]) => {
 };
 
 export interface PlanChangeAction {
+  kind: PlanActionKind;
   btnLabel: string;
   btnDoneLabel: string;
   btnLoadingLabel: string;
@@ -81,6 +83,7 @@ export const getPlanChangeAction = (
 
   if (diff > 0 || !currentPlanWeightage) {
     return {
+      kind: 'upgrade',
       btnLabel: 'Upgrade',
       btnDoneLabel: 'Upgraded',
       btnLoadingLabel: 'Upgrading',
@@ -92,6 +95,7 @@ export const getPlanChangeAction = (
     };
   } else if (diff < 0 || nextPlanWeightage === undefined) {
     return {
+      kind: 'downgrade',
       btnLabel: 'Downgrade',
       btnDoneLabel: 'Downgraded',
       btnLoadingLabel: 'Downgrading',
@@ -102,6 +106,7 @@ export const getPlanChangeAction = (
     };
   } else {
     return {
+      kind: 'change',
       btnLabel: 'Change',
       btnDoneLabel: 'Changed',
       btnLoadingLabel: 'Changing',
