@@ -156,10 +156,10 @@ func (s *ProspectRepositoryTestSuite) TestCreate() {
 			},
 		},
 		{
-			Description: "should save the user and workspace ids",
+			Description: "should save the user and org ids",
 			ProspectToCreate: prospect.Prospect{
 				Email:    "member@example.com",
-				Activity: "contact_sales",
+				Activity: "signup",
 				Status:   prospect.Subscribed,
 				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
 				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
@@ -167,12 +167,34 @@ func (s *ProspectRepositoryTestSuite) TestCreate() {
 			},
 			Expected: prospect.Prospect{
 				Email:    "member@example.com",
-				Activity: "contact_sales",
+				Activity: "signup",
 				Status:   prospect.Subscribed,
 				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
 				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
 				Metadata: metadata.Metadata{},
 			},
+		},
+		{
+			Description: "should return error if user id is not uuid",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "bad-user-id@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				UserID:   "not-a-uuid",
+				Metadata: metadata.Metadata{},
+			},
+			ErrString: prospect.ErrInvalidUUID.Error(),
+		},
+		{
+			Description: "should return error if org id is not uuid",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "bad-org-id@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				OrgID:    "not-a-uuid",
+				Metadata: metadata.Metadata{},
+			},
+			ErrString: prospect.ErrInvalidUUID.Error(),
 		},
 	}
 
@@ -575,8 +597,8 @@ func (s *ProspectRepositoryTestSuite) TestFailedWritesReturnTheirConnection() {
 }
 
 func (s *ProspectRepositoryTestSuite) TestEmailActivityIsUniqueOnlyForRowsWithoutUser() {
-	withUser := prospect.Prospect{Email: "repeat@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: uuid.NewString(), Metadata: metadata.Metadata{}}
-	withoutUser := prospect.Prospect{Email: "repeat@example.com", Activity: "contact_sales", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}
+	withUser := prospect.Prospect{Email: "repeat@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: uuid.NewString(), Metadata: metadata.Metadata{}}
+	withoutUser := prospect.Prospect{Email: "repeat@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}
 
 	_, err := s.repository.Create(s.ctx, withUser)
 	s.Require().NoError(err)
@@ -592,9 +614,9 @@ func (s *ProspectRepositoryTestSuite) TestListFiltersByUserAndOrg() {
 	userA, userB, org := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	ids := map[string]string{}
 	for name, p := range map[string]prospect.Prospect{
-		"a":      {Email: "a@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: userA, OrgID: org, Metadata: metadata.Metadata{}},
-		"b":      {Email: "b@example.com", Activity: "contact_sales", Status: prospect.Subscribed, UserID: userB, Metadata: metadata.Metadata{}},
-		"public": {Email: "c@example.com", Activity: "contact_sales", Status: prospect.Subscribed, Metadata: metadata.Metadata{}},
+		"a":      {Email: "a@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: userA, OrgID: org, Metadata: metadata.Metadata{}},
+		"b":      {Email: "b@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: userB, Metadata: metadata.Metadata{}},
+		"public": {Email: "c@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}},
 	} {
 		created, err := s.repository.Create(s.ctx, p)
 		s.Require().NoError(err)
@@ -634,7 +656,7 @@ func (s *ProspectRepositoryTestSuite) TestListFiltersByUserAndOrg() {
 				want = append(want, ids[name])
 			}
 			for _, p := range got.Prospects {
-				if p.Activity == "contact_sales" {
+				if p.Activity == "signup" {
 					gotIDs = append(gotIDs, p.ID)
 				}
 			}

@@ -170,7 +170,7 @@ func TestService_Create(t *testing.T) {
 		setup   func() *prospect.Service
 	}{
 		{
-			name: "pass the user and workspace ids to the repository",
+			name: "pass the user and org ids to the repository",
 			args: args{
 				ctx:      ctx,
 				prospect: memberProspect,

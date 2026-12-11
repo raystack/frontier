@@ -14,6 +14,7 @@ import (
 	"github.com/raystack/frontier/pkg/metadata"
 	"github.com/raystack/frontier/pkg/utils"
 	frontierv1beta1 "github.com/raystack/frontier/proto/v1beta1"
+	"github.com/raystack/salt/rql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -267,6 +268,10 @@ func TestHandler_CreateProspect(t *testing.T) {
 }
 
 func TestHandler_ListProspects(t *testing.T) {
+	const (
+		filterUserID = "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"
+		filterOrgID  = "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90"
+	)
 	now := time.Now()
 	fixedTime := timestamppb.New(now)
 	tests := []struct {
@@ -308,15 +313,19 @@ func TestHandler_ListProspects(t *testing.T) {
 			err:  connect.NewError(connect.CodeNotFound, prospect.ErrNotExist),
 		},
 		{
-			title: "should accept filters on user_id and org_id",
+			title: "should pass the user_id and org_id filters to the service",
 			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
-				ps.On("List", mock.Anything, mock.Anything).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				ps.On("List", mock.Anything, mock.MatchedBy(func(q *rql.Query) bool {
+					return len(q.Filters) == 2 &&
+						q.Filters[0].Name == "user_id" && q.Filters[0].Operator == "eq" && q.Filters[0].Value == filterUserID &&
+						q.Filters[1].Name == "org_id" && q.Filters[1].Operator == "in" && q.Filters[1].Value == filterOrgID
+				})).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
 				return ctx
 			},
 			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{
 				Query: &frontierv1beta1.RQLRequest{Filters: []*frontierv1beta1.RQLFilter{
-					{Name: "user_id", Operator: "eq", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"}},
-					{Name: "org_id", Operator: "in", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90"}},
+					{Name: "user_id", Operator: "eq", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: filterUserID}},
+					{Name: "org_id", Operator: "in", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: filterOrgID}},
 				}},
 			}),
 			want: connect.NewResponse(&frontierv1beta1.ListProspectsResponse{
@@ -325,9 +334,13 @@ func TestHandler_ListProspects(t *testing.T) {
 			err: nil,
 		},
 		{
-			title: "should accept sorting by user_id and org_id",
+			title: "should pass the user_id and org_id sorts to the service",
 			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
-				ps.On("List", mock.Anything, mock.Anything).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				ps.On("List", mock.Anything, mock.MatchedBy(func(q *rql.Query) bool {
+					return len(q.Sort) == 2 &&
+						q.Sort[0] == rql.Sort{Name: "user_id", Order: "asc"} &&
+						q.Sort[1] == rql.Sort{Name: "org_id", Order: "desc"}
+				})).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
 				return ctx
 			},
 			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{

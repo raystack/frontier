@@ -84,6 +84,8 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 		switch {
 		case errors.Is(err, ErrDuplicateKey):
 			return prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists
+		case errors.Is(err, ErrInvalidTextRepresentation):
+			return prospect.Prospect{}, prospect.ErrInvalidUUID
 		default:
 			return prospect.Prospect{}, err
 		}
