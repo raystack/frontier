@@ -180,7 +180,7 @@ func (m MetaSchemaRepository) MigrateDefaults(ctx context.Context) error {
 			Schema: schema,
 		}); err != nil {
 			err = checkPostgresError(err)
-			if errors.Is(metaschema.ErrConflict, err) {
+			if errors.Is(err, metaschema.ErrConflict) {
 				m.log.DebugContext(ctx, "schema already exists", "name", name)
 				continue
 			}
