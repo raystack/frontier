@@ -534,6 +534,26 @@ func (s *ProspectRepositoryTestSuite) TestDelete() {
 		})
 	}
 }
+func (s *ProspectRepositoryTestSuite) TestFailedWritesReturnTheirConnection() {
+	first, err := s.repository.Create(s.ctx, prospect.Prospect{Email: "dup@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().NoError(err)
+	second, err := s.repository.Create(s.ctx, prospect.Prospect{Email: "dup@example.com", Activity: "newsletter", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().NoError(err)
+	inUse := s.client.DB.Stats().InUse
+
+	_, err = s.repository.Create(s.ctx, first)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+	second.Activity = first.Activity
+	_, err = s.repository.Update(s.ctx, second)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+	_, err = s.repository.Update(s.ctx, prospect.Prospect{ID: uuid.NewString(), Email: "missing@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().ErrorIs(err, prospect.ErrNotExist)
+	_, err = s.repository.Update(s.ctx, prospect.Prospect{ID: "not-a-uuid", Email: "bad@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().ErrorIs(err, prospect.ErrInvalidUUID)
+
+	s.Equal(inUse, s.client.DB.Stats().InUse, "a failed write must give its connection back to the pool")
+}
+
 func TestProspectRepository(t *testing.T) {
 	suite.Run(t, new(ProspectRepositoryTestSuite))
 }

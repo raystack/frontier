@@ -74,28 +74,17 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 		return prospect.Prospect{}, fmt.Errorf("%w: %w", errQuery, err)
 	}
 
-	tx, err := r.dbc.BeginTxx(ctx, nil)
-	if err != nil {
-		return prospect.Prospect{}, fmt.Errorf("%w: %w", errBeginTnx, err)
-	}
-
 	var prospectModel Prospect
 	if err = r.dbc.WithTimeout(ctx, TABLE_PROSPECTS, "Create", func(ctx context.Context) error {
-		return tx.QueryRowxContext(ctx, createQuery, params...).StructScan(&prospectModel)
+		return r.dbc.QueryRowxContext(ctx, createQuery, params...).StructScan(&prospectModel)
 	}); err != nil {
 		err = checkPostgresError(err)
 		switch {
 		case errors.Is(err, ErrDuplicateKey):
 			return prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists
 		default:
-			if rbErr := tx.Rollback(); rbErr != nil {
-				return prospect.Prospect{}, rbErr
-			}
 			return prospect.Prospect{}, err
 		}
-	}
-	if err = tx.Commit(); err != nil {
-		return prospect.Prospect{}, err
 	}
 	transformedProspect, err := prospectModel.transformToProspect()
 	if err != nil {
@@ -267,15 +256,10 @@ func (r ProspectRepository) Update(ctx context.Context, prspct prospect.Prospect
 		return prospect.Prospect{}, fmt.Errorf("%w: %w", errQuery, err)
 	}
 
-	tx, err := r.dbc.BeginTxx(ctx, nil)
-	if err != nil {
-		return prospect.Prospect{}, fmt.Errorf("%w: %w", errBeginTnx, err)
-	}
-
 	var prospectModel Prospect
 	if err = r.dbc.WithTimeout(ctx, TABLE_PROSPECTS, "Update",
 		func(ctx context.Context) error {
-			return tx.QueryRowxContext(ctx, updateQuery, params...).StructScan(&prospectModel)
+			return r.dbc.QueryRowxContext(ctx, updateQuery, params...).StructScan(&prospectModel)
 		}); err != nil {
 		err = checkPostgresError(err)
 		switch {
@@ -286,14 +270,8 @@ func (r ProspectRepository) Update(ctx context.Context, prspct prospect.Prospect
 		case errors.Is(err, ErrInvalidTextRepresentation):
 			return prospect.Prospect{}, prospect.ErrInvalidUUID
 		default:
-			if rbErr := tx.Rollback(); rbErr != nil {
-				return prospect.Prospect{}, rbErr
-			}
 			return prospect.Prospect{}, err
 		}
-	}
-	if err = tx.Commit(); err != nil {
-		return prospect.Prospect{}, err
 	}
 	transformedProspect, err := prospectModel.transformToProspect()
 	if err != nil {

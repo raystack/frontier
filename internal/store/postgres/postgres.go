@@ -15,12 +15,11 @@ import (
 const pgUserDefinedImmutabilityError = "45000"
 
 var (
-	errParse    = errors.New("parsing error")
-	errQuery    = errors.New("error while creating the query")
-	errDB       = errors.New("error while running query")
-	errBeginTnx = errors.New("error while beginning transaction")
-	errTxn      = errors.New("error while running transaction")
-	dialect     = goqu.Dialect("postgres")
+	errParse = errors.New("parsing error")
+	errQuery = errors.New("error while creating the query")
+	errDB    = errors.New("error while running query")
+	errTxn   = errors.New("error while running transaction")
+	dialect  = goqu.Dialect("postgres")
 )
 
 // live is the filter every read of a soft-deleted table adds. The column is
