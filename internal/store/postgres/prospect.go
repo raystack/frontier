@@ -19,6 +19,8 @@ type Prospect struct {
 	ChangedAt time.Time       `db:"changed_at"`
 	Source    string          `db:"source"`
 	Verified  bool            `db:"verified"`
+	UserID    sql.NullString  `db:"user_id"`
+	OrgID     sql.NullString  `db:"org_id"`
 	CreatedAt time.Time       `db:"created_at"`
 	UpdatedAt time.Time       `db:"updated_at"`
 	Metadata  []byte          `db:"metadata"`
@@ -41,6 +43,8 @@ func (a *Prospect) transformToProspect() (prospect.Prospect, error) {
 		ChangedAt: a.ChangedAt,
 		Source:    a.Source,
 		Verified:  a.Verified,
+		UserID:    a.UserID.String,
+		OrgID:     a.OrgID.String,
 		CreatedAt: a.CreatedAt,
 		UpdatedAt: a.UpdatedAt,
 		Metadata:  unmarshalledMetadata,

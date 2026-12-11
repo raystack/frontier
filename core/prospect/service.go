@@ -32,6 +32,8 @@ func (s *Service) Create(ctx context.Context, prospect Prospect) (Prospect, erro
 		Activity: prospect.Activity,
 		Status:   prospect.Status,
 		Source:   prospect.Source,
+		UserID:   prospect.UserID,
+		OrgID:    prospect.OrgID,
 		Metadata: prospect.Metadata,
 	})
 }

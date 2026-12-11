@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	rqlFilerSupportedColumns  = []string{"id", "name", "email", "phone", "activity", "status", "changed_at", "source", "verified", "created_at", "updated_at"}
+	rqlFilerSupportedColumns  = []string{"id", "name", "email", "phone", "activity", "status", "changed_at", "source", "verified", "user_id", "org_id", "created_at", "updated_at"}
 	rqlSearchSupportedColumns = []string{"id", "name", "email", "phone", "activity", "status", "source", "verified"}
 	rqlGroupSupportedColumns  = []string{"activity", "status", "source", "verified"}
 )
@@ -66,6 +66,8 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 		"status":   string(prspct.Status),
 		"source":   prspct.Source,
 		"verified": prspct.Verified,
+		"user_id":  toNullString(prspct.UserID),
+		"org_id":   toNullString(prspct.OrgID),
 		"metadata": marshaledMetadata,
 	}
 
@@ -82,6 +84,8 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 		switch {
 		case errors.Is(err, ErrDuplicateKey):
 			return prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists
+		case errors.Is(err, ErrInvalidTextRepresentation):
+			return prospect.Prospect{}, prospect.ErrInvalidUUID
 		default:
 			return prospect.Prospect{}, err
 		}
@@ -150,6 +154,9 @@ func (r ProspectRepository) List(ctx context.Context, rqlQuery *rql.Query) (pros
 	if err = r.dbc.WithTimeout(ctx, TABLE_PROSPECTS, "Count", func(ctx context.Context) error {
 		return r.dbc.GetContext(ctx, &totalCount, countQuery, countParams...)
 	}); err != nil {
+		if errors.Is(checkPostgresError(err), ErrInvalidTextRepresentation) {
+			return prospect.ListProspects{}, wrapBadInput(err)
+		}
 		return prospect.ListProspects{}, err
 	}
 

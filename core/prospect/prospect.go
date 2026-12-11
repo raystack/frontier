@@ -45,6 +45,8 @@ type Prospect struct {
 	ChangedAt time.Time `rql:"name=changed_at,type=datetime"`
 	Source    string    `rql:"name=source,type=string"`
 	Verified  bool      `rql:"name=verified,type=bool"`
+	UserID    string    `rql:"name=user_id,type=string"`
+	OrgID     string    `rql:"name=org_id,type=string"`
 	CreatedAt time.Time `rql:"name=created_at,type=datetime"`
 	UpdatedAt time.Time `rql:"name=updated_at,type=datetime"`
 	Metadata  metadata.Metadata
