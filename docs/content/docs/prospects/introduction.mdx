@@ -28,10 +28,10 @@ Each email can have prospects for several activities at once, so each kind of co
 - **Verified**: Whether the email is verified. A prospect from a signed-in user is verified, since the email comes from the login.
 - **UserID**: The signed-in user who asked for themselves, through `CreateCurrentUserProspect`. Empty otherwise.
 - **OrgID**: The organization the request is about, when one is given
-- **Metadata**: Extra fields, checked against the `prospect` [metaschema](../reference/metaschemas.md)
+- **Metadata**: Extra fields. When a `prospect` [metaschema](../reference/metaschemas.md) exists, the metadata must match it. `frontier server migrate` creates a default one that allows only `medium`, so any other key returns `invalid_argument` until the schema is changed. With no `prospect` metaschema, metadata is not checked.
 
 ## Access Control
-- Any signed-in caller, a user or a service user, can create a prospect for any email through `CreateProspectPublic`. There is no permission check, and the prospect does not record the caller.
+- Any signed-in caller, a user, a service user or a personal access token, can create a prospect for any email through `CreateProspectPublic`. There is no permission check, and the prospect does not record the caller.
 - A signed-in user can create a prospect for themselves through `CreateCurrentUserProspect`. Service users and personal access tokens cannot. When the request names an organization, the user must have access to it, as its members do.
 - Admin users have full read and write access through the admin endpoints.
 
@@ -122,7 +122,7 @@ Request:
 - `activity`: Required. Letters, digits, `-` and `_`, up to 100 characters.
 - `source`: Optional. The same characters, up to 100 characters.
 - `org_id`: Optional. An organization id (UUID). The user must have access to the organization, as its members do.
-- `metadata`: Optional. Checked against the `prospect` metaschema.
+- `metadata`: Optional. Checked against the `prospect` metaschema when one exists, as described under Key Fields.
 
 Response: `{}`. It is the same whether the request was saved or skipped as a repeat.
 
