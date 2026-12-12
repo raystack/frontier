@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/prospect"
@@ -49,7 +50,7 @@ func TestService_Get(t *testing.T) {
 			want:    prospect.Prospect{},
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Get", ctx, prospectId).Return(prospect.Prospect{}, errSample).Once()
 				return service
@@ -65,7 +66,7 @@ func TestService_Get(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Get", ctx, prospectId).Return(prospect.Prospect{ID: "123"}, nil).Once()
 				return service
@@ -111,7 +112,7 @@ func TestService_Delete(t *testing.T) {
 			wantErr: errSample,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Delete", ctx, prospectId).Return(errSample).Once()
 				return service
@@ -126,7 +127,7 @@ func TestService_Delete(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Delete", ctx, prospectId).Return(nil).Once()
 				return service
@@ -183,9 +184,9 @@ func TestService_Create(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
-				repository.On("Create", ctx, memberProspect).Return(memberProspect, nil).Once()
+				repository.On("Create", ctx, memberProspect, time.Duration(0)).Return(memberProspect, nil).Once()
 				return service
 			},
 		},
@@ -199,9 +200,9 @@ func TestService_Create(t *testing.T) {
 			wantErr: errSample,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
-				repository.On("Create", ctx, testProspect).Return(prospect.Prospect{}, errSample).Once()
+				repository.On("Create", ctx, testProspect, time.Duration(0)).Return(prospect.Prospect{}, errSample).Once()
 				return service
 			},
 		},
@@ -215,9 +216,9 @@ func TestService_Create(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
-				repository.On("Create", ctx, testProspect).Return(testProspect, nil).Once()
+				repository.On("Create", ctx, testProspect, time.Duration(0)).Return(testProspect, nil).Once()
 				return service
 			},
 		},
@@ -292,9 +293,9 @@ func TestService_CreatedEvent(t *testing.T) {
 	t.Run("a saved prospect writes app.prospect.created", func(t *testing.T) {
 		ctx, store := contextWithAuditLogStore()
 		repository := mockService(t)
-		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(saved, nil).Once()
 
-		_, err := prospect.NewService(repository).Create(ctx, saved)
+		_, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, saved)
 		require.NoError(t, err)
 
 		wantMetadata := map[string]string{
@@ -333,9 +334,9 @@ func TestService_CreatedEvent(t *testing.T) {
 		guest.UserID, guest.OrgID = "", ""
 		ctx, store := contextWithAuditLogStore()
 		repository := mockService(t)
-		repository.EXPECT().Create(ctx, mock.Anything).Return(guest, nil).Once()
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(guest, nil).Once()
 
-		_, err := prospect.NewService(repository).Create(ctx, guest)
+		_, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, guest)
 		require.NoError(t, err)
 
 		require.Len(t, store.logs, 1)
@@ -352,9 +353,9 @@ func TestService_CreatedEvent(t *testing.T) {
 		ctx, cancel := context.WithCancel(base)
 		cancel()
 		repository := mockService(t)
-		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(saved, nil).Once()
 
-		_, err := prospect.NewService(repository).Create(ctx, saved)
+		_, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, saved)
 		require.NoError(t, err)
 		assert.Len(t, store.logs, 1)
 		assert.Len(t, store.events, 1)
@@ -364,9 +365,9 @@ func TestService_CreatedEvent(t *testing.T) {
 		store := &auditLogStore{err: errors.New("audit store down")}
 		ctx := audit.SetContextWithService(context.Background(), audit.NewService("frontier", store, store))
 		repository := mockService(t)
-		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(saved, nil).Once()
 
-		got, err := prospect.NewService(repository).Create(ctx, saved)
+		got, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, saved)
 		require.NoError(t, err)
 		assert.Equal(t, saved, got)
 		assert.Empty(t, store.events)
@@ -375,12 +376,48 @@ func TestService_CreatedEvent(t *testing.T) {
 	t.Run("a failed create writes nothing", func(t *testing.T) {
 		ctx, store := contextWithAuditLogStore()
 		repository := mockService(t)
-		repository.EXPECT().Create(ctx, mock.Anything).Return(prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists).Once()
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists).Once()
 
-		_, err := prospect.NewService(repository).Create(ctx, saved)
+		_, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, saved)
 		require.ErrorIs(t, err, prospect.ErrEmailActivityAlreadyExists)
 		assert.Empty(t, store.logs)
 		assert.Empty(t, store.events)
+	})
+}
+
+func TestService_CreateUnlessRecent(t *testing.T) {
+	window := 10 * time.Minute
+	request := prospect.Prospect{
+		Name:     "Test User",
+		Email:    "Test@Example.com",
+		Activity: "signup",
+		Source:   "website",
+		Status:   prospect.Subscribed,
+		UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+		OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+	}
+	stored := request
+	stored.Email = "test@example.com"
+
+	t.Run("passes the configured window and a lowercase email to the repository", func(t *testing.T) {
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, stored, window).Return(stored, nil).Once()
+
+		got, err := prospect.NewService(repository, prospect.Config{RepeatWindow: window}).CreateUnlessRecent(ctx, request)
+		require.NoError(t, err)
+		assert.Equal(t, stored, got)
+		assert.Len(t, store.logs, 1)
+	})
+
+	t.Run("a recent repeat returns ErrRecentProspectExists and writes no event", func(t *testing.T) {
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, stored, window).Return(prospect.Prospect{}, prospect.ErrRecentProspectExists).Once()
+
+		_, err := prospect.NewService(repository, prospect.Config{RepeatWindow: window}).CreateUnlessRecent(ctx, request)
+		assert.ErrorIs(t, err, prospect.ErrRecentProspectExists)
+		assert.Empty(t, store.logs)
 	})
 }
 
@@ -410,7 +447,7 @@ func TestService_List(t *testing.T) {
 			want:    prospect.ListProspects{},
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("List", ctx, testQuery).Return(prospect.ListProspects{}, errSample).Once()
 				return service
@@ -430,7 +467,7 @@ func TestService_List(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("List", ctx, testQuery).Return(prospect.ListProspects{
 					Prospects: []prospect.Prospect{
@@ -487,7 +524,7 @@ func TestService_Update(t *testing.T) {
 			wantErr: errSample,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Update", ctx, testProspect).Return(prospect.Prospect{}, errSample).Once()
 				return service
@@ -503,7 +540,7 @@ func TestService_Update(t *testing.T) {
 			wantErr: nil,
 			setup: func() *prospect.Service {
 				repository := mockService(t)
-				service := prospect.NewService(repository)
+				service := prospect.NewService(repository, prospect.Config{})
 
 				repository.On("Update", ctx, testProspect).Return(testProspect, nil).Once()
 				return service
