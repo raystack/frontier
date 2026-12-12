@@ -70,17 +70,25 @@ func (s *MetaSchemaRepositoryTestSuite) TestCreateKeepsOtherErrors() {
 }
 
 func (s *MetaSchemaRepositoryTestSuite) TestCreateDoesNotChangeErrDuplicateKey() {
+	before := postgres.ErrDuplicateKey
 	_, err := s.repository.Create(s.ctx, metaschema.MetaSchema{Name: "app/test", Schema: `{"type":"object"}`})
 	s.Require().NoError(err)
 
 	_, err = s.repository.Create(s.ctx, metaschema.MetaSchema{Name: "app/test", Schema: `{"type":"object"}`})
 	s.Require().Error(err)
-	s.Assert().Equal("duplicate key", postgres.ErrDuplicateKey.Error())
+	s.Assert().Same(before, postgres.ErrDuplicateKey)
 }
 
 func (s *MetaSchemaRepositoryTestSuite) TestMigrateDefaultsCanRunTwice() {
 	s.Require().NoError(s.repository.MigrateDefaults(s.ctx))
 	s.Assert().NoError(s.repository.MigrateDefaults(s.ctx))
+}
+
+func (s *MetaSchemaRepositoryTestSuite) TestMigrateDefaultsReturnsOtherErrors() {
+	ctx, cancel := context.WithCancel(s.ctx)
+	cancel()
+
+	s.Assert().ErrorIs(s.repository.MigrateDefaults(ctx), context.Canceled)
 }
 
 func TestMetaSchemaRepository(t *testing.T) {
