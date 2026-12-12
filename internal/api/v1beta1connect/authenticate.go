@@ -408,7 +408,7 @@ func (h *ConnectHandler) getLoggedInUser(ctx context.Context) (authenticate.Prin
 		return principal, err
 	}
 	if principal.Type != schema.UserPrincipal {
-		return principal, connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated)
+		return principal, connect.NewError(connect.CodePermissionDenied, ErrUnauthorized)
 	}
 	return principal, nil
 }
