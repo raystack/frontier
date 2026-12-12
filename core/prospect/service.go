@@ -51,7 +51,7 @@ func (s *Service) Create(ctx context.Context, prospect Prospect) (Prospect, erro
 
 func logCreated(ctx context.Context, prospect Prospect) {
 	target := audit.Target{ID: prospect.ID, Type: auditTargetType, Name: prospect.Email}
-	if err := audit.GetAuditor(ctx, prospect.OrgID).LogWithAttrs(audit.ProspectCreatedEvent, target, eventAttrs(prospect)); err != nil {
+	if err := audit.GetAuditor(context.WithoutCancel(ctx), prospect.OrgID).LogWithAttrs(audit.ProspectCreatedEvent, target, eventAttrs(prospect)); err != nil {
 		slog.WarnContext(ctx, "failed to write audit log", "error", err, "event", audit.ProspectCreatedEvent, "prospect_id", prospect.ID)
 	}
 }
@@ -60,6 +60,7 @@ func eventAttrs(prospect Prospect) map[string]string {
 	attrs := map[string]string{
 		"email":    prospect.Email,
 		"name":     prospect.Name,
+		"phone":    prospect.Phone,
 		"activity": prospect.Activity,
 		"source":   prospect.Source,
 		"status":   prospect.Status.String(),
