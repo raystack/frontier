@@ -53,8 +53,9 @@ func NewProspectRepository(dbc *db.Client) *ProspectRepository {
 	}
 }
 
-// Create saves the prospect. A window of 0 turns off the repeat check. A TOCTOU
-// race in the check is possible and accepted.
+// Create saves the prospect. A window of 0 turns off the repeat check. Two
+// requests at once can both pass the check and both save a row (a TOCTOU race);
+// this is accepted.
 func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect, window time.Duration) (prospect.Prospect, error) {
 	createQuery, params, err := insertQuery(prspct, window)
 	if err != nil {

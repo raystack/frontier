@@ -686,12 +686,14 @@ func (s *ProspectRepositoryTestSuite) TestCreateWithRepeatWindow() {
 	day := 24 * time.Hour
 
 	type testCase struct {
-		Description     string
-		Window          time.Duration
-		EarlierActivity string        // activity of an earlier request from the same email; empty means none
-		EarlierAge      time.Duration // how long ago the earlier request was saved
-		WantErr         error
-		WantRows        int // rows for the email and activity afterwards
+		Description        string
+		Window             time.Duration
+		EarlierActivity    string        // activity of an earlier request from the same email; empty means none
+		EarlierAge         time.Duration // how long ago the earlier request was saved
+		EarlierWithoutUser bool          // the earlier request has no user
+		RequestWithoutUser bool          // the new request has no user
+		WantErr            error
+		WantRows           int // rows for the email and activity afterwards
 	}
 	var testCases = []testCase{
 		{Description: "saves the first request", Window: time.Hour, WantRows: 1},
@@ -702,23 +704,33 @@ func (s *ProspectRepositoryTestSuite) TestCreateWithRepeatWindow() {
 		{Description: "saves every repeat when the window is zero", Window: 0, EarlierActivity: activity, EarlierAge: time.Minute, WantRows: 2},
 		{Description: "saves every repeat when the window is negative", Window: -time.Hour, EarlierActivity: activity, EarlierAge: time.Minute, WantRows: 2},
 		{Description: "does not count an earlier request for another activity", Window: time.Hour, EarlierActivity: "newsletter", EarlierAge: time.Minute, WantRows: 1},
+		{Description: "counts an earlier request with no user inside the window", Window: time.Hour, EarlierActivity: activity, EarlierAge: 30 * time.Minute, EarlierWithoutUser: true, WantErr: prospect.ErrRecentProspectExists, WantRows: 1},
+		{Description: "refuses a repeat with no user after the window, by the unique index", Window: time.Hour, EarlierActivity: activity, EarlierAge: 61 * time.Minute, EarlierWithoutUser: true, RequestWithoutUser: true, WantErr: prospect.ErrEmailActivityAlreadyExists, WantRows: 1},
 	}
 
 	for _, tc := range testCases {
 		s.Run(tc.Description, func() {
 			s.Require().NoError(s.cleanup())
 			if tc.EarlierActivity != "" {
+				var earlierUserID any = userID
+				if tc.EarlierWithoutUser {
+					earlierUserID = nil
+				}
 				execSQL(s.T(), s.ctx, s.client, `INSERT INTO prospects (email, activity, status, source, user_id, created_at)
 					VALUES ($1, $2, 'subscribed', '', $3, NOW() - make_interval(secs => $4))`,
-					email, tc.EarlierActivity, userID, tc.EarlierAge.Seconds())
+					email, tc.EarlierActivity, earlierUserID, tc.EarlierAge.Seconds())
 			}
 
-			got, err := s.repository.Create(s.ctx, request, tc.Window)
+			req := request
+			if tc.RequestWithoutUser {
+				req.UserID, req.OrgID = "", ""
+			}
+			got, err := s.repository.Create(s.ctx, req, tc.Window)
 			if tc.WantErr != nil {
 				s.Require().ErrorIs(err, tc.WantErr)
 			} else {
 				s.Require().NoError(err)
-				if diff := cmp.Diff(request, got, cmpopts.IgnoreFields(prospect.Prospect{}, "ID", "CreatedAt", "UpdatedAt", "ChangedAt")); diff != "" {
+				if diff := cmp.Diff(req, got, cmpopts.IgnoreFields(prospect.Prospect{}, "ID", "CreatedAt", "UpdatedAt", "ChangedAt")); diff != "" {
 					s.T().Fatalf("mismatch (-want +got):\n%s", diff)
 				}
 			}
