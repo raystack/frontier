@@ -341,9 +341,10 @@ func TestService_CreatedEvent(t *testing.T) {
 		require.Len(t, store.logs, 1)
 		assert.Equal(t, "", store.logs[0].OrgID)
 		require.Len(t, store.events, 1)
-		sent := store.events[0]
-		assert.Equal(t, "", sent.Data["metadata"].(map[string]any)["user_id"])
-		assert.Equal(t, "", sent.Data["metadata"].(map[string]any)["org_id"])
+		sentMetadata, ok := store.events[0].Data["metadata"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, "", sentMetadata["user_id"])
+		assert.Equal(t, "", sentMetadata["org_id"])
 	})
 
 	t.Run("a request cancelled after the save still writes the event", func(t *testing.T) {
@@ -361,13 +362,14 @@ func TestService_CreatedEvent(t *testing.T) {
 
 	t.Run("an audit log that cannot be written still returns the saved prospect", func(t *testing.T) {
 		store := &auditLogStore{err: errors.New("audit store down")}
-		ctx := audit.SetContextWithService(context.Background(), audit.NewService("frontier", store, audit.NewNoopWebhookService()))
+		ctx := audit.SetContextWithService(context.Background(), audit.NewService("frontier", store, store))
 		repository := mockService(t)
 		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
 
 		got, err := prospect.NewService(repository).Create(ctx, saved)
 		require.NoError(t, err)
 		assert.Equal(t, saved, got)
+		assert.Empty(t, store.events)
 	})
 
 	t.Run("a failed create writes nothing", func(t *testing.T) {
