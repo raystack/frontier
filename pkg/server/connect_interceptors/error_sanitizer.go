@@ -16,8 +16,8 @@ func UnaryConnectErrorSanitizerInterceptor() connect.UnaryInterceptorFunc {
 				return resp, nil
 			}
 
-			var connectErr *connect.Error
-			if !errors.As(err, &connectErr) {
+			connectErr, ok := errors.AsType[*connect.Error](err)
+			if !ok {
 				return nil, connect.NewError(connect.CodeInternal, pkgerrors.ErrInternalServerError)
 			}
 

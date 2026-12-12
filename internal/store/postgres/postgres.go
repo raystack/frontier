@@ -84,8 +84,7 @@ const (
 )
 
 func checkPostgresError(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pgErr.Code {
 		case pgerrcode.UniqueViolation:
 			return fmt.Errorf("%w [%s]", ErrDuplicateKey, pgErr.Detail)

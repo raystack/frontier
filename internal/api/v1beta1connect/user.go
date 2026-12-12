@@ -2,6 +2,7 @@ package v1beta1connect
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/mail"
@@ -9,7 +10,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/pkg/errors"
 	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/authenticate"
 	"github.com/raystack/frontier/core/deleter"
@@ -450,8 +450,7 @@ func (h *ConnectHandler) deleteUser(ctx context.Context, request connect.AnyRequ
 	errorLogger := NewErrorLogger()
 
 	if err := h.deleterService.DeleteUser(ctx, userID); err != nil {
-		var blocked *deleter.BlockedError
-		if errors.As(err, &blocked) {
+		if blocked, ok := errors.AsType[*deleter.BlockedError](err); ok {
 			return deleteBlockedError(ctx, blocked)
 		}
 		errorLogger.LogServiceError(ctx, request, operation, err,

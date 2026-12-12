@@ -37,8 +37,8 @@ type authFlowRejection struct {
 // toConnectError builds a connect error with details for flow rejection
 func (r authFlowRejection) toConnectError(err error) *connect.Error {
 	connectErr := connect.NewError(r.code, r.err)
-	var flowRejection *authenticate.FlowRejection
-	if !errors.As(err, &flowRejection) {
+	flowRejection, ok := errors.AsType[*authenticate.FlowRejection](err)
+	if !ok {
 		return connectErr
 	}
 	strategy := &frontierv1beta1.AuthStrategy{Name: flowRejection.Strategy}
