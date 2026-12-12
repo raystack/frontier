@@ -1,12 +1,15 @@
 package audit
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/mitchellh/mapstructure"
+	"github.com/raystack/frontier/core/webhook"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -116,4 +119,49 @@ func TestTransformToEventData(t *testing.T) {
 			}
 		})
 	}
+}
+
+type recordingRepository struct {
+	NoopRepository
+	actions []string
+}
+
+func (r *recordingRepository) Create(_ context.Context, l *Log) error {
+	r.actions = append(r.actions, l.Action)
+	return nil
+}
+
+type recordingPublisher struct {
+	actions []string
+}
+
+func (p *recordingPublisher) Publish(_ context.Context, l Log) {
+	p.actions = append(p.actions, l.Action)
+}
+
+type recordingWebhooks struct {
+	actions []string
+}
+
+func (w *recordingWebhooks) Publish(_ context.Context, e webhook.Event) error {
+	w.actions = append(w.actions, e.Action)
+	return nil
+}
+
+func TestServiceCreateKeepsIgnoredActionsOffThePublisher(t *testing.T) {
+	repository := &recordingRepository{}
+	publisher := &recordingPublisher{}
+	webhooks := &recordingWebhooks{}
+	s := NewService("frontier", repository, webhooks,
+		WithLogPublisher(publisher),
+		WithIgnoreList([]string{ProspectCreatedEvent.String()}),
+	)
+
+	require.NoError(t, s.Create(context.Background(), &Log{Action: ProspectCreatedEvent.String()}))
+	require.NoError(t, s.Create(context.Background(), &Log{Action: OrgCreatedEvent.String()}))
+
+	both := []string{ProspectCreatedEvent.String(), OrgCreatedEvent.String()}
+	assert.Equal(t, both, repository.actions)
+	assert.Equal(t, []string{OrgCreatedEvent.String()}, publisher.actions)
+	assert.Equal(t, both, webhooks.actions)
 }

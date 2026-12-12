@@ -5,10 +5,14 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/prospect"
 	"github.com/raystack/frontier/core/prospect/mocks"
+	"github.com/raystack/frontier/core/webhook"
+	"github.com/raystack/frontier/pkg/metadata"
 	"github.com/raystack/salt/rql"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -233,6 +237,151 @@ func TestService_Create(t *testing.T) {
 			}
 		})
 	}
+}
+
+type auditLogStore struct {
+	logs   []audit.Log
+	events []webhook.Event
+	err    error
+}
+
+func (s *auditLogStore) Create(ctx context.Context, l *audit.Log) error {
+	if s.err != nil {
+		return s.err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.logs = append(s.logs, *l)
+	return nil
+}
+
+func (s *auditLogStore) Publish(_ context.Context, e webhook.Event) error {
+	s.events = append(s.events, e)
+	return nil
+}
+
+func (s *auditLogStore) List(context.Context, audit.Filter) ([]audit.Log, error) {
+	return nil, nil
+}
+
+func (s *auditLogStore) GetByID(context.Context, string) (audit.Log, error) {
+	return audit.Log{}, nil
+}
+
+func contextWithAuditLogStore() (context.Context, *auditLogStore) {
+	store := &auditLogStore{}
+	ctx := audit.SetContextWithService(context.Background(), audit.NewService("frontier", store, store))
+	return ctx, store
+}
+
+func TestService_CreatedEvent(t *testing.T) {
+	saved := prospect.Prospect{
+		ID:       "5d1e7c6a-3b1f-4c55-9a7e-2f4b6d1c9e30",
+		Name:     "Test User",
+		Email:    "test@example.com",
+		Phone:    "+15550100",
+		Activity: "signup",
+		Source:   "website",
+		Status:   prospect.Subscribed,
+		UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+		OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+		Metadata: metadata.Metadata{"referrer": "blog", "tags": []any{"a", "b"}},
+	}
+
+	t.Run("a saved prospect writes app.prospect.created", func(t *testing.T) {
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+
+		_, err := prospect.NewService(repository).Create(ctx, saved)
+		require.NoError(t, err)
+
+		wantMetadata := map[string]string{
+			"email":             "test@example.com",
+			"name":              "Test User",
+			"phone":             "+15550100",
+			"activity":          "signup",
+			"source":            "website",
+			"status":            "subscribed",
+			"user_id":           saved.UserID,
+			"org_id":            saved.OrgID,
+			"metadata.referrer": "blog",
+			"metadata.tags":     `["a","b"]`,
+		}
+		require.Len(t, store.logs, 1)
+		got := store.logs[0]
+		assert.Equal(t, audit.ProspectCreatedEvent.String(), got.Action)
+		assert.Equal(t, saved.OrgID, got.OrgID)
+		assert.Equal(t, audit.Target{ID: saved.ID, Type: "prospect", Name: saved.Email}, got.Target)
+		assert.Equal(t, wantMetadata, got.Metadata)
+
+		require.Len(t, store.events, 1)
+		sent := store.events[0]
+		wantSentMetadata := map[string]any{}
+		for key, value := range wantMetadata {
+			wantSentMetadata[key] = value
+		}
+		assert.Equal(t, audit.ProspectCreatedEvent.String(), sent.Action)
+		assert.Equal(t, saved.OrgID, sent.Data["org_id"])
+		assert.Equal(t, map[string]any{"id": saved.ID, "type": "prospect", "name": saved.Email}, sent.Data["target"])
+		assert.Equal(t, wantSentMetadata, sent.Data["metadata"])
+	})
+
+	t.Run("a prospect with no user or org is sent with an empty user_id and org_id", func(t *testing.T) {
+		guest := saved
+		guest.UserID, guest.OrgID = "", ""
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything).Return(guest, nil).Once()
+
+		_, err := prospect.NewService(repository).Create(ctx, guest)
+		require.NoError(t, err)
+
+		require.Len(t, store.logs, 1)
+		assert.Equal(t, "", store.logs[0].OrgID)
+		require.Len(t, store.events, 1)
+		sentMetadata, ok := store.events[0].Data["metadata"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, "", sentMetadata["user_id"])
+		assert.Equal(t, "", sentMetadata["org_id"])
+	})
+
+	t.Run("a request cancelled after the save still writes the event", func(t *testing.T) {
+		base, store := contextWithAuditLogStore()
+		ctx, cancel := context.WithCancel(base)
+		cancel()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+
+		_, err := prospect.NewService(repository).Create(ctx, saved)
+		require.NoError(t, err)
+		assert.Len(t, store.logs, 1)
+		assert.Len(t, store.events, 1)
+	})
+
+	t.Run("an audit log that cannot be written still returns the saved prospect", func(t *testing.T) {
+		store := &auditLogStore{err: errors.New("audit store down")}
+		ctx := audit.SetContextWithService(context.Background(), audit.NewService("frontier", store, store))
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything).Return(saved, nil).Once()
+
+		got, err := prospect.NewService(repository).Create(ctx, saved)
+		require.NoError(t, err)
+		assert.Equal(t, saved, got)
+		assert.Empty(t, store.events)
+	})
+
+	t.Run("a failed create writes nothing", func(t *testing.T) {
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything).Return(prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists).Once()
+
+		_, err := prospect.NewService(repository).Create(ctx, saved)
+		require.ErrorIs(t, err, prospect.ErrEmailActivityAlreadyExists)
+		assert.Empty(t, store.logs)
+		assert.Empty(t, store.events)
+	})
 }
 
 func TestService_List(t *testing.T) {
