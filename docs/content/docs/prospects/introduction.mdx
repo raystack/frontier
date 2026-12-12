@@ -4,37 +4,88 @@ order: 1
 ---
 
 ## Overview
-Prospects in Frontier stores and manage subscription preferences for various activities like newsletters, blog updates, and marketing communications. Unlike user preferences which are tied to registered accounts (registered account means record is present in users table), Prospects is designed to handle subscriptions for non-registered users.
+Prospects in Frontier record anyone who shows interest in your product: a visitor who signs up for a newsletter, or a signed-in user who asks for a demo. Each prospect has an email and an activity, which is the kind of interest, such as `newsletter` or `demo-request`.
 
-A key feature of Prospects is its ability to manage subscriptions without requiring user registration. This makes it ideal for:
-- Newsletter subscriptions from website visitors
-- Blog update notifications for readers
+A prospect comes from one of two places:
+- Any signed-in caller, through `CreateProspectPublic`, for any email. The prospect has no user.
+- A signed-in user, through `CreateCurrentUserProspect`. Frontier takes the user's name and email from their login and saves their user id, plus an organization when the request names one.
+
+This makes prospects a fit for:
+- Newsletter and blog subscriptions from website visitors
 - Marketing communication preferences
-- Event notifications etc
+- Event notifications
+- Requests from signed-in users, such as a demo request
 
-Each email address can be subscribed to multiple activities simultaneously, allowing granular control over different types of communications. The system maintains subscription status and related details independently of Frontier's user authentication system.
+Each email can have prospects for several activities at once, so each kind of communication is tracked on its own.
 
 ### Key Fields
-- **Email**: Subscriber's email address
-- **Activity**: Type of subscription (newsletters, marketing emails, blog articles)
+- **Email**: The person's email address
+- **Name**: The person's name. For a signed-in user, it is their display name, cut to 255 characters.
+- **Activity**: The kind of interest (newsletters, marketing emails, blog articles, demo requests)
 - **Status**: Current subscription state (`subscribed` or `unsubscribed`)
-- **ChangedAt**: Timestamp of last status change (useful for metrics like monthly subscriber growth)
-- **Source**: Origin of subscription (`website`, `email`, `social-media`)
-- **Verified**: Email verification status (boolean)
+- **ChangedAt**: Timestamp of the last status change (useful for metrics like monthly subscriber growth)
+- **Source**: Where the request came from (`website`, `email`, `social-media`)
+- **Verified**: Whether the email is verified. A prospect from a signed-in user is verified, since the email comes from the login.
+- **UserID**: The signed-in user who asked for themselves, through `CreateCurrentUserProspect`. Empty otherwise.
+- **OrgID**: The organization the request is about, when one is given
+- **Metadata**: Extra fields. When a `prospect` [metaschema](../reference/metaschemas.md) exists, the metadata must match it. `frontier server migrate` creates a default one that allows only `medium`, so any other key returns `invalid_argument` until the schema is changed. With no `prospect` metaschema, metadata is not checked. A changed schema takes effect at once on the server that made the change. Other servers reload it every `app.metaschema.refresh_interval` (one minute by default), and with `0` they see the change only after a restart.
 
 ## Access Control
-Admin users have full CRUD access.
+- Any signed-in caller, a user, a service user or a personal access token, can create a prospect for any email through `CreateProspectPublic`. There is no permission check, and the prospect does not record the caller.
+- A signed-in user can create a prospect for themselves through `CreateCurrentUserProspect`. Service users and personal access tokens cannot. When the request names an organization, the user must have access to it, as its members do.
+- Admin users have full read and write access through the admin endpoints.
 
-Public access limited to prospect creation via the unauthenticated endpoint.
+## Repeat requests
+A prospect with no user is unique per email and activity. Sending the same pair again through the public endpoint saves nothing and still succeeds. The admin endpoint returns an `already_exists` error instead.
+
+Requests from signed-in users are checked against a repeat window, set by `app.prospect.repeat_window` (see [Configurations](../reference/configurations.md)). If a prospect with the same email and activity was saved within the window, the request saves nothing and still succeeds. Once the window has passed, the request is saved as a new prospect. The window counts every prospect with that email and activity, including ones from the public endpoint. Two requests at the very same moment can both be saved.
+
+The window is `0` by default, which turns the check off. Then every request from a signed-in user saves a new prospect.
+
+## Events
+Every saved prospect creates an audit log with the action `app.prospect.created`. Frontier sends it to webhook endpoints, and stores it only when `log.audit_events` is `db`. A request that saves nothing, such as a repeat, sends no event.
+
+An example webhook payload:
+
+```json
+{
+  "id": "8d0e7c6a-3b1f-4c55-9a7e-2f4b6d1c9e30",
+  "action": "app.prospect.created",
+  "data": {
+    "actor": { "id": "c1a2b3c4-5d6e-4f70-8a91-b2c3d4e5f607", "type": "app/user" },
+    "target": { "id": "9b8c7d6e-5f40-4a1b-8c2d-3e4f5a6b7c8d", "type": "prospect", "name": "jane@example.com" },
+    "org_id": "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+    "source": "frontier",
+    "metadata": {
+      "email": "jane@example.com",
+      "name": "Jane Doe",
+      "phone": "",
+      "activity": "demo-request",
+      "source": "dashboard",
+      "status": "subscribed",
+      "user_id": "c1a2b3c4-5d6e-4f70-8a91-b2c3d4e5f607",
+      "org_id": "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+      "metadata.medium": "web"
+    }
+  },
+  "createdAt": "2026-12-11T10:15:00Z"
+}
+```
+
+- `data.metadata` holds the prospect. Each key of the prospect's own metadata appears as `metadata.<key>`.
+- `data.metadata.user_id` and `data.metadata.org_id` are empty when the prospect has no user or no organization. With no organization, `data.org_id` is the zero UUID when `log.audit_events` is `db`, so read `data.metadata.org_id`.
+- An endpoint with no `subscribed_events` receives every event, these included.
 
 ## API Reference
 
 ### Public Endpoints
 
-#### Create a prospect (Unauthenticated)
-Endpoint: POST `/v1beta1/prospects`
+#### Create a prospect for any email
+Endpoint: POST `/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic`
 
 RPC: `CreateProspectPublic`
+
+It needs a login, but no permission. The prospect has no user.
 
 Request:
 
@@ -46,29 +97,39 @@ Request:
 }
 ```
 
-Response:
+Response: `{}`
+
+### Signed-in User Endpoints
+
+#### Create a prospect for the signed-in user
+Endpoint: POST `/raystack.frontier.v1beta1.FrontierService/CreateCurrentUserProspect`
+
+RPC: `CreateCurrentUserProspect`
+
+Request:
+
 ```json
 {
-  "prospect": {
-    "id": "id-1",
-    "name": "",
-    "email": "test@example.com",
-    "phone": "",
-    "activity": "newsletter",
-    "status": "STATUS_SUBSCRIBED",
-    "changed_at": "2025-03-04T07:23:52.611644Z",
-    "source": "website",
-    "verified": true,
-    "created_at": "2025-03-04T07:23:52.611644Z",
-    "updated_at": "2025-03-04T07:23:52.611644Z",
-    "metadata": {}
+  "activity": "demo-request",
+  "source": "dashboard",
+  "org_id": "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+  "metadata": {
+    "medium": "web"
   }
 }
 ```
+
+- `activity`: Required. Letters, digits, `-` and `_`, up to 100 characters.
+- `source`: Optional. The same characters, up to 100 characters.
+- `org_id`: Optional. An organization id (UUID). The user must have access to the organization, as its members do.
+- `metadata`: Optional. Checked against the `prospect` metaschema when one exists, as described under Key Fields.
+
+Response: `{}`. It is the same whether the request was saved or skipped as a repeat.
+
 ### Admin endpoints
 
-#### Create a prospect 
-Endpoint: POST `/v1beta1/admin/prospects`
+#### Create a prospect
+Endpoint: POST `/raystack.frontier.v1beta1.AdminService/CreateProspect`
 
 RPC: `CreateProspect`
 
@@ -107,11 +168,16 @@ Response:
 ```
 
 #### Get Prospect
-Endpoint: GET `v1beta1/admin/prospects/{id}`
+Endpoint: POST `/raystack.frontier.v1beta1.AdminService/GetProspect`
 
 RPC: `GetProspect`
 
-Request: `v1beta1/admin/prospects/id-1`
+Request:
+```json
+{
+  "id": "id-1"
+}
+```
 
 Response:
 ```json
@@ -135,16 +201,20 @@ Response:
 
 #### List Prospects
 
-Endpoint: POST `/v1beta1/admin/prospects/list`
+Endpoint: POST `/raystack.frontier.v1beta1.AdminService/ListProspects`
 
 RPC: `ListProspects`
 
 Request:
 ```json5
 {
-  // filters, sorting, pagination and groups supported
+  "query": {
+    // filters, sorting, pagination and groups supported
+  }
 }
 ```
+
+The list can be filtered and sorted by `user_id` and `org_id`. The responses do not include these two fields.
 
 Response:
 
@@ -190,7 +260,7 @@ Response:
 ```
 
 #### Update Prospect
-Endpoint: PUT `/v1beta1/admin/prospects/{id}`
+Endpoint: POST `/raystack.frontier.v1beta1.AdminService/UpdateProspect`
 
 RPC: `UpdateProspect`
 
@@ -230,10 +300,15 @@ Response:
 ```
 
 #### Delete Prospect
-Endpoint: DELETE `/v1beta1/admin/prospects/{id}`
+Endpoint: POST `/raystack.frontier.v1beta1.AdminService/DeleteProspect`
 
 RPC: `DeleteProspect`
 
-Request: `v1beta1/admin/prospects/id-1`
+Request:
+```json
+{
+  "id": "id-1"
+}
+```
 
 Response: `{}`
