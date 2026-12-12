@@ -95,15 +95,14 @@ func (h *ConnectHandler) CreateCurrentUserProspect(ctx context.Context, request 
 	return connect.NewResponse(&frontierv1beta1.CreateCurrentUserProspectResponse{}), nil
 }
 
-// maxProspectNameLength is the size of the prospects.name column.
-const maxProspectNameLength = 255
+const prospectNameColumnSize = 255
 
 func prospectName(title string) string {
 	runes := []rune(title)
-	if len(runes) <= maxProspectNameLength {
+	if len(runes) <= prospectNameColumnSize {
 		return title
 	}
-	return string(runes[:maxProspectNameLength])
+	return string(runes[:prospectNameColumnSize])
 }
 
 func (h *ConnectHandler) CreateProspect(ctx context.Context, request *connect.Request[frontierv1beta1.CreateProspectRequest]) (*connect.Response[frontierv1beta1.CreateProspectResponse], error) {

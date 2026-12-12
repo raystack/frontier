@@ -17,6 +17,7 @@ import (
 	"github.com/raystack/frontier/core/authenticate"
 	testusers "github.com/raystack/frontier/core/authenticate/test_users"
 	"github.com/raystack/frontier/core/deleter"
+	"github.com/raystack/frontier/core/prospect"
 	"github.com/raystack/frontier/pkg/webhook"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
@@ -134,6 +135,7 @@ func (s *APIRegressionTestSuite) SetupSuite() {
 					computeVolumeNamespace: {deleter.ParentProject: deleter.RuleAllow, deleter.ParentOrganization: deleter.RuleAllow},
 				},
 			},
+			Prospect: prospect.Config{RepeatWindow: time.Hour},
 		},
 	}
 
@@ -5568,6 +5570,8 @@ func (s *APIRegressionTestSuite) TestOrganizationDeleteRefusedWhileResourcesBloc
 func (s *APIRegressionTestSuite) TestCreateCurrentUserProspect() {
 	ctxOrgAdminAuth := testbench.ContextWithAuth(context.Background(), s.adminCookie)
 	userID, userCtx := signUpUser(s.T(), s.testBench.Client, "current-user-prospect@raystack.org")
+	me, err := s.testBench.Client.GetCurrentUser(userCtx, connect.NewRequest(&frontierv1beta1.GetCurrentUserRequest{}))
+	s.Require().NoError(err)
 
 	createOrg := func(ctx context.Context, name string) string {
 		resp, err := s.testBench.Client.CreateOrganization(ctx, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
@@ -5594,8 +5598,24 @@ func (s *APIRegressionTestSuite) TestCreateCurrentUserProspect() {
 		return orgIDs
 	}
 
-	s.Run("saves a prospect with no org", func() {
+	s.Run("saves a prospect with the user's name and email, and no org", func() {
 		s.Require().NoError(create("no-org", ""))
+		var saved struct {
+			Name     string `db:"name"`
+			Email    string `db:"email"`
+			Verified bool   `db:"verified"`
+			OrgID    string `db:"org_id"`
+		}
+		s.Require().NoError(s.dbc.GetContext(context.Background(), &saved,
+			"SELECT name, email, verified, COALESCE(org_id::text, '') AS org_id FROM prospects WHERE user_id = $1 AND activity = $2", userID, "no-org"))
+		s.Assert().Equal(me.Msg.GetUser().GetTitle(), saved.Name)
+		s.Assert().Equal(me.Msg.GetUser().GetEmail(), saved.Email)
+		s.Assert().True(saved.Verified)
+		s.Assert().Empty(saved.OrgID)
+	})
+
+	s.Run("saves nothing for a repeat inside the window, even with an org", func() {
+		s.Require().NoError(create("no-org", ownOrgID))
 		s.Assert().Equal([]string{""}, savedOrgIDs("no-org"))
 	})
 
