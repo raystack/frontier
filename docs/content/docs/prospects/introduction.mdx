@@ -28,7 +28,7 @@ Each email can have prospects for several activities at once, so each kind of co
 - **Verified**: Whether the email is verified. A prospect from a signed-in user is verified, since the email comes from the login.
 - **UserID**: The signed-in user who asked for themselves, through `CreateCurrentUserProspect`. Empty otherwise.
 - **OrgID**: The organization the request is about, when one is given
-- **Metadata**: Extra fields. When a `prospect` [metaschema](../reference/metaschemas.md) exists, the metadata must match it. `frontier server migrate` creates a default one that allows only `medium`, so any other key returns `invalid_argument` until the schema is changed. With no `prospect` metaschema, metadata is not checked.
+- **Metadata**: Extra fields. When a `prospect` [metaschema](../reference/metaschemas.md) exists, the metadata must match it. `frontier server migrate` creates a default one that allows only `medium`, so any other key returns `invalid_argument` until the schema is changed. With no `prospect` metaschema, metadata is not checked. A changed schema takes effect at once on the server that made the change. Other servers reload it every `app.metaschema.refresh_interval` (one minute by default), and with `0` they see the change only after a restart.
 
 ## Access Control
 - Any signed-in caller, a user, a service user or a personal access token, can create a prospect for any email through `CreateProspectPublic`. There is no permission check, and the prospect does not record the caller.
