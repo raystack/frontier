@@ -57,6 +57,55 @@ func (h *ConnectHandler) CreateProspectPublic(ctx context.Context, request *conn
 	return connect.NewResponse(&frontierv1beta1.CreateProspectPublicResponse{}), nil
 }
 
+func (h *ConnectHandler) CreateCurrentUserProspect(ctx context.Context, request *connect.Request[frontierv1beta1.CreateCurrentUserProspectRequest]) (*connect.Response[frontierv1beta1.CreateCurrentUserProspectResponse], error) {
+	errorLogger := NewErrorLogger()
+
+	principal, err := h.getLoggedInUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	activity := strings.TrimSpace(request.Msg.GetActivity())
+	if activity == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrActivityRequired)
+	}
+	metaDataMap, err := buildAndValidateMetadata(request.Msg.GetMetadata().AsMap(), h)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, ErrBadBodyMetaSchemaError)
+	}
+
+	_, err = h.prospectService.CreateUnlessRecent(ctx, prospect.Prospect{
+		Name:     prospectName(principal.User.Title),
+		Email:    principal.User.Email,
+		UserID:   principal.User.ID,
+		OrgID:    request.Msg.GetOrgId(),
+		Activity: activity,
+		Source:   request.Msg.GetSource(),
+		Status:   prospect.Subscribed,
+		Verified: true,
+		Metadata: metaDataMap,
+	})
+	if err != nil && !errors.Is(err, prospect.ErrRecentProspectExists) {
+		errorLogger.LogServiceError(ctx, request, "CreateCurrentUserProspect", err,
+			"user_id", principal.User.ID,
+			"org_id", request.Msg.GetOrgId(),
+			"activity", activity,
+			"source", request.Msg.GetSource())
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("CreateCurrentUserProspect: user_id=%s org_id=%s activity=%s source=%s: %w", principal.User.ID, request.Msg.GetOrgId(), activity, request.Msg.GetSource(), err))
+	}
+	return connect.NewResponse(&frontierv1beta1.CreateCurrentUserProspectResponse{}), nil
+}
+
+// maxProspectNameLength is the size of the prospects.name column.
+const maxProspectNameLength = 255
+
+func prospectName(title string) string {
+	runes := []rune(title)
+	if len(runes) <= maxProspectNameLength {
+		return title
+	}
+	return string(runes[:maxProspectNameLength])
+}
+
 func (h *ConnectHandler) CreateProspect(ctx context.Context, request *connect.Request[frontierv1beta1.CreateProspectRequest]) (*connect.Response[frontierv1beta1.CreateProspectResponse], error) {
 	errorLogger := NewErrorLogger()
 	email := request.Msg.GetEmail()

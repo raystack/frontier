@@ -5565,6 +5565,51 @@ func (s *APIRegressionTestSuite) TestOrganizationDeleteRefusedWhileResourcesBloc
 	})
 }
 
+func (s *APIRegressionTestSuite) TestCreateCurrentUserProspect() {
+	ctxOrgAdminAuth := testbench.ContextWithAuth(context.Background(), s.adminCookie)
+	userID, userCtx := signUpUser(s.T(), s.testBench.Client, "current-user-prospect@raystack.org")
+
+	createOrg := func(ctx context.Context, name string) string {
+		resp, err := s.testBench.Client.CreateOrganization(ctx, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+			Body: &frontierv1beta1.OrganizationRequestBody{Title: name, Name: name},
+		}))
+		s.Require().NoError(err)
+		return resp.Msg.GetOrganization().GetId()
+	}
+	ownOrgID := createOrg(userCtx, "current-user-prospect-own")
+	otherOrgID := createOrg(ctxOrgAdminAuth, "current-user-prospect-other")
+
+	create := func(activity, orgID string) error {
+		_, err := s.testBench.Client.CreateCurrentUserProspect(userCtx, connect.NewRequest(&frontierv1beta1.CreateCurrentUserProspectRequest{
+			Activity: activity,
+			Source:   "e2e",
+			OrgId:    orgID,
+		}))
+		return err
+	}
+	savedOrgIDs := func(activity string) []string {
+		var orgIDs []string
+		s.Require().NoError(s.dbc.SelectContext(context.Background(), &orgIDs,
+			"SELECT COALESCE(org_id::text, '') FROM prospects WHERE user_id = $1 AND activity = $2", userID, activity))
+		return orgIDs
+	}
+
+	s.Run("saves a prospect with no org", func() {
+		s.Require().NoError(create("no-org", ""))
+		s.Assert().Equal([]string{""}, savedOrgIDs("no-org"))
+	})
+
+	s.Run("saves a prospect for an org the user belongs to", func() {
+		s.Require().NoError(create("own-org", ownOrgID))
+		s.Assert().Equal([]string{ownOrgID}, savedOrgIDs("own-org"))
+	})
+
+	s.Run("refuses an org the user does not belong to", func() {
+		s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(create("other-org", otherOrgID)))
+		s.Assert().Empty(savedOrgIDs("other-org"))
+	})
+}
+
 func TestEndToEndAPIRegressionTestSuite(t *testing.T) {
 	suite.Run(t, new(APIRegressionTestSuite))
 }

@@ -161,6 +161,7 @@ var patDeniedEndpoints = map[string]bool{
 	"/raystack.frontier.v1beta1.FrontierService/CreateCurrentUserPAT":         true,
 	"/raystack.frontier.v1beta1.FrontierService/CheckCurrentUserDelete":       true,
 	"/raystack.frontier.v1beta1.FrontierService/DeleteCurrentUser":            true,
+	"/raystack.frontier.v1beta1.FrontierService/CreateCurrentUserProspect":    true,
 }
 
 // authorizationValidationMap stores path to validation function
@@ -243,6 +244,15 @@ var authorizationValidationMap = map[string]func(ctx context.Context, handler *v
 			return nil
 		}
 		return ErrNotAvailable
+	},
+
+	// prospects
+	"/raystack.frontier.v1beta1.FrontierService/CreateCurrentUserProspect": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
+		pbreq := req.(*connect.Request[frontierv1beta1.CreateCurrentUserProspectRequest])
+		if pbreq.Msg.GetOrgId() == "" {
+			return nil
+		}
+		return handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: pbreq.Msg.GetOrgId()}, schema.GetPermission, req)
 	},
 
 	// serviceuser
