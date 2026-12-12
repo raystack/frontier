@@ -68,6 +68,45 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadProspect(t *testing.T) {
+	t.Run("the repeat window is off by default", func(t *testing.T) {
+		got, err := Load("testdata/use_duration.yaml")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if got.App.Prospect.RepeatWindow != 0 {
+			t.Errorf("Load() got repeat window = %v, want 0", got.App.Prospect.RepeatWindow)
+		}
+	})
+
+	t.Run("the repeat window is read from the file", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte("app:\n  prospect:\n    repeat_window: 10m\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := Load(path)
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if got.App.Prospect.RepeatWindow != 10*time.Minute {
+			t.Errorf("Load() got repeat window = %v, want 10m", got.App.Prospect.RepeatWindow)
+		}
+	})
+
+	t.Run("an environment variable sets the repeat window", func(t *testing.T) {
+		t.Setenv("FRONTIER_SERVICE_APP_PROSPECT_REPEAT_WINDOW", "1h")
+
+		got, err := Load("testdata/use_duration.yaml")
+		if err != nil {
+			t.Fatalf("Load() error = %v", err)
+		}
+		if got.App.Prospect.RepeatWindow != time.Hour {
+			t.Errorf("Load() got repeat window = %v, want 1h", got.App.Prospect.RepeatWindow)
+		}
+	})
+}
+
 func TestLoadDeletion(t *testing.T) {
 	t.Run("reads namespace keys, rules and the user delete email", func(t *testing.T) {
 		want := deleter.Config{

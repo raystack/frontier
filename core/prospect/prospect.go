@@ -59,7 +59,7 @@ type ListProspects struct {
 }
 
 type Repository interface {
-	Create(ctx context.Context, prospect Prospect) (Prospect, error)
+	Create(ctx context.Context, prospect Prospect, window time.Duration) (Prospect, error)
 	Get(ctx context.Context, id string) (Prospect, error)
 	List(ctx context.Context, query *rql.Query) (ListProspects, error)
 	Update(ctx context.Context, prospect Prospect) (Prospect, error)

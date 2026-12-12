@@ -408,7 +408,7 @@ func buildAPIDependencies(
 	userRepository := postgres.NewUserRepository(dbc)
 
 	prospectRepository := postgres.NewProspectRepository(dbc)
-	prospectService := prospect.NewService(prospectRepository)
+	prospectService := prospect.NewService(prospectRepository, cfg.App.Prospect)
 
 	userPATRepo := postgres.NewUserPATRepository(dbc)
 

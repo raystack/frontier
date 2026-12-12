@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/raystack/frontier/core/prospect"
@@ -52,28 +53,13 @@ func NewProspectRepository(dbc *db.Client) *ProspectRepository {
 	}
 }
 
-func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect) (prospect.Prospect, error) {
-	marshaledMetadata, err := json.Marshal(prspct.Metadata)
+// Create saves the prospect. A window of 0 turns off the repeat check. Two
+// requests at once can both pass the check and both save a row (a TOCTOU race);
+// this is accepted.
+func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect, window time.Duration) (prospect.Prospect, error) {
+	createQuery, params, err := insertQuery(prspct, window)
 	if err != nil {
-		return prospect.Prospect{}, fmt.Errorf("%w: %w", errParse, err)
-	}
-
-	insertRow := goqu.Record{
-		"name":     prspct.Name,
-		"email":    prspct.Email,
-		"phone":    prspct.Phone,
-		"activity": prspct.Activity,
-		"status":   string(prspct.Status),
-		"source":   prspct.Source,
-		"verified": prspct.Verified,
-		"user_id":  toNullString(prspct.UserID),
-		"org_id":   toNullString(prspct.OrgID),
-		"metadata": marshaledMetadata,
-	}
-
-	createQuery, params, err := dialect.Insert(TABLE_PROSPECTS).Rows(insertRow).Returning(&Prospect{}).ToSQL()
-	if err != nil {
-		return prospect.Prospect{}, fmt.Errorf("%w: %w", errQuery, err)
+		return prospect.Prospect{}, err
 	}
 
 	var prospectModel Prospect
@@ -82,6 +68,8 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 	}); err != nil {
 		err = checkPostgresError(err)
 		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return prospect.Prospect{}, prospect.ErrRecentProspectExists
 		case errors.Is(err, ErrDuplicateKey):
 			return prospect.Prospect{}, prospect.ErrEmailActivityAlreadyExists
 		case errors.Is(err, ErrInvalidTextRepresentation):
@@ -95,6 +83,44 @@ func (r ProspectRepository) Create(ctx context.Context, prspct prospect.Prospect
 		return prospect.Prospect{}, fmt.Errorf("%w: %w", errParse, err)
 	}
 	return transformedProspect, nil
+}
+
+func insertQuery(prspct prospect.Prospect, window time.Duration) (string, []any, error) {
+	marshaledMetadata, err := json.Marshal(prspct.Metadata)
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %w", errParse, err)
+	}
+
+	row := dialect.Select(
+		goqu.V(prspct.Name),
+		goqu.V(prspct.Email),
+		goqu.V(prspct.Phone),
+		goqu.V(prspct.Activity),
+		goqu.Cast(goqu.V(string(prspct.Status)), "subscription_status"),
+		goqu.V(prspct.Source),
+		goqu.Cast(goqu.V(prspct.Verified), "BOOLEAN"),
+		goqu.Cast(goqu.V(toNullString(prspct.UserID)), "UUID"),
+		goqu.Cast(goqu.V(toNullString(prspct.OrgID)), "UUID"),
+		goqu.Cast(goqu.V(string(marshaledMetadata)), "JSONB"),
+	)
+	if window > 0 {
+		recent := dialect.From(TABLE_PROSPECTS).Select(goqu.L("1")).Where(
+			goqu.Ex{"email": prspct.Email, "activity": prspct.Activity},
+			goqu.C("created_at").Gt(goqu.L("NOW() - make_interval(secs => ?)", window.Seconds())),
+		)
+		row = row.Where(goqu.L("NOT EXISTS ?", recent))
+	}
+
+	query, params, err := dialect.Insert(TABLE_PROSPECTS).
+		Cols("name", "email", "phone", "activity", "status", "source", "verified", "user_id", "org_id", "metadata").
+		FromQuery(row).
+		Returning(&Prospect{}).
+		Prepared(true).
+		ToSQL()
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %w", errQuery, err)
+	}
+	return query, params, nil
 }
 
 func (r ProspectRepository) Get(ctx context.Context, id string) (prospect.Prospect, error) {

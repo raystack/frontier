@@ -6,6 +6,7 @@ import (
 	"github.com/raystack/frontier/core/consent"
 	"github.com/raystack/frontier/core/deleter"
 	"github.com/raystack/frontier/core/metaschema"
+	"github.com/raystack/frontier/core/prospect"
 	"github.com/raystack/frontier/core/userpat"
 	"github.com/raystack/frontier/core/webhook"
 
@@ -101,6 +102,9 @@ type Config struct {
 
 	// Deletion says which resources block a project or org delete. Disabled by default.
 	Deletion deleter.Config `yaml:"deletion" mapstructure:"deletion"`
+
+	// Prospect sets the repeat window for prospects. Off by default.
+	Prospect prospect.Config `yaml:"prospect" mapstructure:"prospect"`
 
 	Metaschema metaschema.Config `yaml:"metaschema" mapstructure:"metaschema"`
 
