@@ -15,12 +15,11 @@ import (
 const pgUserDefinedImmutabilityError = "45000"
 
 var (
-	errParse    = errors.New("parsing error")
-	errQuery    = errors.New("error while creating the query")
-	errDB       = errors.New("error while running query")
-	errBeginTnx = errors.New("error while beginning transaction")
-	errTxn      = errors.New("error while running transaction")
-	dialect     = goqu.Dialect("postgres")
+	errParse = errors.New("parsing error")
+	errQuery = errors.New("error while creating the query")
+	errDB    = errors.New("error while running query")
+	errTxn   = errors.New("error while running transaction")
+	dialect  = goqu.Dialect("postgres")
 )
 
 // live is the filter every read of a soft-deleted table adds. The column is
@@ -85,8 +84,7 @@ const (
 )
 
 func checkPostgresError(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pgErr.Code {
 		case pgerrcode.UniqueViolation:
 			return fmt.Errorf("%w [%s]", ErrDuplicateKey, pgErr.Detail)

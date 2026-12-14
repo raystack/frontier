@@ -408,7 +408,7 @@ func buildAPIDependencies(
 	userRepository := postgres.NewUserRepository(dbc)
 
 	prospectRepository := postgres.NewProspectRepository(dbc)
-	prospectService := prospect.NewService(prospectRepository)
+	prospectService := prospect.NewService(prospectRepository, cfg.App.Prospect)
 
 	userPATRepo := postgres.NewUserPATRepository(dbc)
 
@@ -625,7 +625,7 @@ func buildAPIDependencies(
 	auditService := audit.NewService("frontier",
 		auditRepository, webhookService,
 		audit.WithLogPublisher(logPublisher),
-		audit.WithIgnoreList(cfg.Log.IgnoredAuditEvents),
+		audit.WithIgnoreList(slices.Concat(cfg.Log.IgnoredAuditEvents, []string{audit.ProspectCreatedEvent.String()})),
 	)
 
 	dependencies := api.Deps{

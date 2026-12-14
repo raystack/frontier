@@ -81,7 +81,7 @@ func (m MetaSchemaRepository) Create(ctx context.Context, mschema metaschema.Met
 	}); err != nil {
 		err = checkPostgresError(err)
 		switch {
-		case errors.As(err, &ErrDuplicateKey):
+		case errors.Is(err, ErrDuplicateKey), errors.Is(err, sql.ErrNoRows):
 			return metaschema.MetaSchema{}, metaschema.ErrConflict
 		default:
 			return metaschema.MetaSchema{}, err
@@ -179,8 +179,7 @@ func (m MetaSchemaRepository) MigrateDefaults(ctx context.Context) error {
 			Name:   name,
 			Schema: schema,
 		}); err != nil {
-			err = checkPostgresError(err)
-			if errors.Is(metaschema.ErrConflict, err) {
+			if errors.Is(err, metaschema.ErrConflict) {
 				m.log.DebugContext(ctx, "schema already exists", "name", name)
 				continue
 			}

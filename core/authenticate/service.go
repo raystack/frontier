@@ -853,8 +853,8 @@ func (s Service) applyOIDC(ctx context.Context, request RegistrationFinishReques
 // a RetrieveError for any non-2xx token response, so we check the error code to
 // avoid treating provider 429/5xx or misconfiguration errors as client errors.
 func isInvalidGrantErr(err error) bool {
-	var retrieveErr *oauth2.RetrieveError
-	if !errors.As(err, &retrieveErr) {
+	retrieveErr, ok := errors.AsType[*oauth2.RetrieveError](err)
+	if !ok {
 		return false
 	}
 	return retrieveErr.ErrorCode == "invalid_grant"

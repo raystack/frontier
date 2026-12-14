@@ -38,8 +38,7 @@ func mapBillingError(ctx context.Context, err error) *connect.Error {
 	mapped := mapBillingErrorCode(err)
 	if mapped.Code() != connect.CodeInternal {
 		args := []any{"error", err, "code", mapped.Code().String()}
-		var providerErr *billingerrors.ProviderError
-		if errors.As(err, &providerErr) && providerErr.RequestID != "" {
+		if providerErr, ok := errors.AsType[*billingerrors.ProviderError](err); ok && providerErr.RequestID != "" {
 			args = append(args, "provider_request_id", providerErr.RequestID)
 		}
 		slog.WarnContext(ctx, "billing request failed", args...)
@@ -50,14 +49,12 @@ func mapBillingError(ctx context.Context, err error) *connect.Error {
 func mapBillingErrorCode(err error) *connect.Error {
 	switch {
 	case errors.Is(err, billingerrors.ErrProviderResourceMissing):
-		var providerErr *billingerrors.ProviderError
-		if errors.As(err, &providerErr) {
+		if providerErr, ok := errors.AsType[*billingerrors.ProviderError](err); ok {
 			return connect.NewError(connect.CodeFailedPrecondition, redactedProviderError(providerErr))
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, billingerrors.ErrProviderResourceMissing)
 	case errors.Is(err, billingerrors.ErrPaymentFailed):
-		var providerErr *billingerrors.ProviderError
-		if errors.As(err, &providerErr) {
+		if providerErr, ok := errors.AsType[*billingerrors.ProviderError](err); ok {
 			return connect.NewError(connect.CodeFailedPrecondition, redactedProviderError(providerErr))
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, billingerrors.ErrPaymentFailed)

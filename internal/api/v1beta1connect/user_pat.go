@@ -26,7 +26,7 @@ func (h *ConnectHandler) getLoggedInPrincipalWithUser(ctx context.Context) (*aut
 		return nil, err
 	}
 	if principal.User == nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated)
+		return nil, connect.NewError(connect.CodePermissionDenied, ErrUnauthorized)
 	}
 	return &principal, nil
 }

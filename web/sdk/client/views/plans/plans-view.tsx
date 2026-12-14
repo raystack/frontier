@@ -20,7 +20,7 @@ import { useBillingPermission } from '~/client/hooks/useBillingPermission';
 import { ViewContainer } from '~/client/components/view-container';
 import { ViewHeader } from '~/client/components/view-header';
 import { UpcomingPlanChangeBanner } from '~/client/views/billing/components/upcoming-plan-change-banner';
-import { groupPlansPricingByInterval } from './helpers';
+import { getFeatureRows, groupPlansPricingByInterval } from './helpers';
 import { IntervalKeys, IntervalPricingWithPlan } from '~/src/types';
 import { PlanCard, type PlanCardProps } from './components/plan-card';
 import { FeatureTable } from './components/feature-table';
@@ -83,23 +83,7 @@ export function PlansView({ slots }: PlansViewProps = {}) {
     isActiveSubscriptionLoading ||
     isActiveOrganizationLoading;
 
-  const totalFeatures = features.length;
-
-  const sortedFeatures = useMemo(() => {
-    const featureTitleMap = features.reduce(
-      (acc, f) => {
-        acc[f.title || ''] = f;
-        return acc;
-      },
-      {} as Record<string, Feature>
-    );
-    const weightage = (f: Feature) =>
-      (f.metadata as Record<string, number>)?.weightage || totalFeatures;
-
-    return Object.values(featureTitleMap)
-      .sort((f1, f2) => weightage(f1) - weightage(f2))
-      .filter(f => Boolean(f.title));
-  }, [features, totalFeatures]);
+  const sortedFeatures = useMemo(() => getFeatureRows(features), [features]);
 
   const [intervalOverrides, setIntervalOverrides] = useState<
     Record<string, IntervalKeys>

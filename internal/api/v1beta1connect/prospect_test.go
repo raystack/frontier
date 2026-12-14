@@ -4,16 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/raystack/frontier/core/authenticate"
 	"github.com/raystack/frontier/core/prospect"
+	"github.com/raystack/frontier/core/user"
 	"github.com/raystack/frontier/internal/api/v1beta1connect/mocks"
+	"github.com/raystack/frontier/internal/bootstrap/schema"
+	frontiererrors "github.com/raystack/frontier/pkg/errors"
 	"github.com/raystack/frontier/pkg/metadata"
 	"github.com/raystack/frontier/pkg/utils"
 	frontierv1beta1 "github.com/raystack/frontier/proto/v1beta1"
+	"github.com/raystack/salt/rql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -125,6 +131,152 @@ func TestHandler_CreateProspectPublic(t *testing.T) {
 			mockDep := ConnectHandler{prospectService: mockProspectSrv, metaSchemaService: mockMetaSchemaSvc}
 			resp, err := mockDep.CreateProspectPublic(ctx, tt.req)
 			assert.EqualValues(t, resp, tt.want)
+			assert.Equal(t, tt.err, err)
+		})
+	}
+}
+
+func TestHandler_CreateCurrentUserProspect(t *testing.T) {
+	const (
+		userID = "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"
+		orgID  = "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90"
+	)
+	signedInAs := func(title string) authenticate.Principal {
+		return authenticate.Principal{ID: userID, Type: schema.UserPrincipal, User: &user.User{ID: userID, Title: title, Email: "test@example.com"}}
+	}
+	request := func(activity, org string) *connect.Request[frontierv1beta1.CreateCurrentUserProspectRequest] {
+		return connect.NewRequest(&frontierv1beta1.CreateCurrentUserProspectRequest{
+			Activity: activity,
+			Source:   "website",
+			OrgId:    org,
+			Metadata: &structpb.Struct{Fields: map[string]*structpb.Value{"medium": structpb.NewStringValue("web")}},
+		})
+	}
+	saved := func(name, org string) prospect.Prospect {
+		return prospect.Prospect{
+			Name:     name,
+			Email:    "test@example.com",
+			UserID:   userID,
+			OrgID:    org,
+			Activity: "signup",
+			Source:   "website",
+			Status:   prospect.Subscribed,
+			Verified: true,
+			Metadata: metadata.Metadata{"medium": "web"},
+		}
+	}
+	ok := connect.NewResponse(&frontierv1beta1.CreateCurrentUserProspectResponse{})
+
+	tests := []struct {
+		title string
+		setup func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService)
+		req   *connect.Request[frontierv1beta1.CreateCurrentUserProspectRequest]
+		want  *connect.Response[frontierv1beta1.CreateCurrentUserProspectResponse]
+		err   error
+	}{
+		{
+			title: "should save the prospect with the user's name, email and id and the org from the request",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
+				ps.EXPECT().CreateUnlessRecent(mock.Anything, saved("Test User", orgID)).Return(saved("Test User", orgID), nil)
+			},
+			req:  request("signup", orgID),
+			want: ok,
+		},
+		{
+			title: "should save the prospect with no org when none is sent",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
+				ps.EXPECT().CreateUnlessRecent(mock.Anything, saved("Test User", "")).Return(saved("Test User", ""), nil)
+			},
+			req:  request("signup", ""),
+			want: ok,
+		},
+		{
+			title: "should cut a display name longer than the name column by characters, not bytes",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs(strings.Repeat("é", 300)), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
+				ps.EXPECT().CreateUnlessRecent(mock.Anything, saved(strings.Repeat("é", 255), orgID)).Return(saved(strings.Repeat("é", 255), orgID), nil)
+			},
+			req:  request("signup", orgID),
+			want: ok,
+		},
+		{
+			title: "should return ok for a repeat inside the window",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
+				ps.EXPECT().CreateUnlessRecent(mock.Anything, saved("Test User", orgID)).Return(prospect.Prospect{}, prospect.ErrRecentProspectExists)
+			},
+			req:  request("signup", orgID),
+			want: ok,
+		},
+		{
+			title: "should return permission denied for a service user",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(authenticate.Principal{ID: "5d1e7c6a-3b1f-4c55-9a7e-2f4b6d1c9e30", Type: schema.ServiceUserPrincipal}, nil)
+			},
+			req: request("signup", orgID),
+			err: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
+		},
+		{
+			title: "should return permission denied for a personal access token",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(authenticate.Principal{ID: "7c2e9b4a-1d3f-4a5b-8c6d-9e0f1a2b3c4d", Type: schema.PATPrincipal, User: &user.User{ID: userID, Title: "Test User", Email: "test@example.com"}}, nil)
+			},
+			req: request("signup", orgID),
+			err: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
+		},
+		{
+			title: "should return unauthenticated when nobody is logged in",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(authenticate.Principal{}, frontiererrors.ErrUnauthenticated)
+			},
+			req: request("signup", orgID),
+			err: connect.NewError(connect.CodeUnauthenticated, ErrUnauthenticated),
+		},
+		{
+			title: "should return invalid argument for a blank activity",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+			},
+			req: request("  ", orgID),
+			err: connect.NewError(connect.CodeInvalidArgument, ErrActivityRequired),
+		},
+		{
+			title: "should return invalid argument when the metaschema rejects the metadata",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(errors.New("bad metadata"))
+			},
+			req: request("signup", orgID),
+			err: connect.NewError(connect.CodeInvalidArgument, ErrBadBodyMetaSchemaError),
+		},
+		{
+			title: "should return internal error when the service fails",
+			setup: func(as *mocks.AuthnService, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) {
+				as.EXPECT().GetPrincipal(mock.Anything).Return(signedInAs("Test User"), nil)
+				ms.EXPECT().Validate(mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
+				ps.EXPECT().CreateUnlessRecent(mock.Anything, saved("Test User", orgID)).Return(prospect.Prospect{}, errors.New("some error"))
+			},
+			req: request("signup", orgID),
+			err: connect.NewError(connect.CodeInternal, fmt.Errorf("CreateCurrentUserProspect: user_id=%s org_id=%s activity=%s source=%s: %w", userID, orgID, "signup", "website", errors.New("some error"))),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.title, func(t *testing.T) {
+			authnService := mocks.NewAuthnService(t)
+			prospectService := mocks.NewProspectService(t)
+			metaSchemaService := mocks.NewMetaSchemaService(t)
+			tt.setup(authnService, prospectService, metaSchemaService)
+			h := ConnectHandler{authnService: authnService, prospectService: prospectService, metaSchemaService: metaSchemaService}
+
+			resp, err := h.CreateCurrentUserProspect(context.Background(), tt.req)
+			assert.EqualValues(t, tt.want, resp)
 			assert.Equal(t, tt.err, err)
 		})
 	}
@@ -267,6 +419,10 @@ func TestHandler_CreateProspect(t *testing.T) {
 }
 
 func TestHandler_ListProspects(t *testing.T) {
+	const (
+		filterUserID = "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"
+		filterOrgID  = "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90"
+	)
 	now := time.Now()
 	fixedTime := timestamppb.New(now)
 	tests := []struct {
@@ -306,6 +462,48 @@ func TestHandler_ListProspects(t *testing.T) {
 			req:  connect.NewRequest(&frontierv1beta1.ListProspectsRequest{}),
 			want: nil,
 			err:  connect.NewError(connect.CodeNotFound, prospect.ErrNotExist),
+		},
+		{
+			title: "should pass the user_id and org_id filters to the service",
+			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
+				ps.On("List", mock.Anything, mock.MatchedBy(func(q *rql.Query) bool {
+					return len(q.Filters) == 2 &&
+						q.Filters[0].Name == "user_id" && q.Filters[0].Operator == "eq" && q.Filters[0].Value == filterUserID &&
+						q.Filters[1].Name == "org_id" && q.Filters[1].Operator == "in" && q.Filters[1].Value == filterOrgID
+				})).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				return ctx
+			},
+			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{
+				Query: &frontierv1beta1.RQLRequest{Filters: []*frontierv1beta1.RQLFilter{
+					{Name: "user_id", Operator: "eq", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: filterUserID}},
+					{Name: "org_id", Operator: "in", Value: &frontierv1beta1.RQLFilter_StringValue{StringValue: filterOrgID}},
+				}},
+			}),
+			want: connect.NewResponse(&frontierv1beta1.ListProspectsResponse{
+				Pagination: &frontierv1beta1.RQLQueryPaginationResponse{},
+			}),
+			err: nil,
+		},
+		{
+			title: "should pass the user_id and org_id sorts to the service",
+			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
+				ps.On("List", mock.Anything, mock.MatchedBy(func(q *rql.Query) bool {
+					return len(q.Sort) == 2 &&
+						q.Sort[0] == rql.Sort{Name: "user_id", Order: "asc"} &&
+						q.Sort[1] == rql.Sort{Name: "org_id", Order: "desc"}
+				})).Return(prospect.ListProspects{Group: &utils.Group{}}, nil)
+				return ctx
+			},
+			req: connect.NewRequest(&frontierv1beta1.ListProspectsRequest{
+				Query: &frontierv1beta1.RQLRequest{Sort: []*frontierv1beta1.RQLSort{
+					{Name: "user_id", Order: "asc"},
+					{Name: "org_id", Order: "desc"},
+				}},
+			}),
+			want: connect.NewResponse(&frontierv1beta1.ListProspectsResponse{
+				Pagination: &frontierv1beta1.RQLQueryPaginationResponse{},
+			}),
+			err: nil,
 		},
 		{
 			title: "should return success if prospect service return nil error",

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -67,7 +69,7 @@ func bootstrapProspect(client *db.Client) ([]prospect.Prospect, error) {
 
 	var insertedData []prospect.Prospect
 	for _, d := range fixtureData {
-		domain, err := prospectRepository.Create(context.Background(), d)
+		domain, err := prospectRepository.Create(context.Background(), d, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -154,11 +156,52 @@ func (s *ProspectRepositoryTestSuite) TestCreate() {
 				Metadata: metadata.Metadata{},
 			},
 		},
+		{
+			Description: "should save the user and org ids",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "member@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+				Metadata: metadata.Metadata{},
+			},
+			Expected: prospect.Prospect{
+				Email:    "member@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				UserID:   "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30",
+				OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+				Metadata: metadata.Metadata{},
+			},
+		},
+		{
+			Description: "should return error if user id is not uuid",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "bad-user-id@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				UserID:   "not-a-uuid",
+				Metadata: metadata.Metadata{},
+			},
+			ErrString: prospect.ErrInvalidUUID.Error(),
+		},
+		{
+			Description: "should return error if org id is not uuid",
+			ProspectToCreate: prospect.Prospect{
+				Email:    "bad-org-id@example.com",
+				Activity: "signup",
+				Status:   prospect.Subscribed,
+				OrgID:    "not-a-uuid",
+				Metadata: metadata.Metadata{},
+			},
+			ErrString: prospect.ErrInvalidUUID.Error(),
+		},
 	}
 
 	for _, tc := range testCases {
 		s.Run(tc.Description, func() {
-			got, err := s.repository.Create(s.ctx, tc.ProspectToCreate)
+			got, err := s.repository.Create(s.ctx, tc.ProspectToCreate, 0)
 			if tc.ErrString != "" {
 				s.Assert().Error(err)
 				s.Assert().Equal(tc.ErrString, err.Error())
@@ -534,6 +577,174 @@ func (s *ProspectRepositoryTestSuite) TestDelete() {
 		})
 	}
 }
+func (s *ProspectRepositoryTestSuite) TestFailedWritesReturnTheirConnection() {
+	first, err := s.repository.Create(s.ctx, prospect.Prospect{Email: "dup@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}, 0)
+	s.Require().NoError(err)
+	second, err := s.repository.Create(s.ctx, prospect.Prospect{Email: "dup@example.com", Activity: "newsletter", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}, 0)
+	s.Require().NoError(err)
+	inUse := s.client.DB.Stats().InUse
+
+	_, err = s.repository.Create(s.ctx, first, 0)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+	second.Activity = first.Activity
+	_, err = s.repository.Update(s.ctx, second)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+	_, err = s.repository.Update(s.ctx, prospect.Prospect{ID: uuid.NewString(), Email: "missing@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().ErrorIs(err, prospect.ErrNotExist)
+	_, err = s.repository.Update(s.ctx, prospect.Prospect{ID: "not-a-uuid", Email: "bad@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}})
+	s.Require().ErrorIs(err, prospect.ErrInvalidUUID)
+
+	s.Equal(inUse, s.client.DB.Stats().InUse, "a failed write must give its connection back to the pool")
+}
+
+func (s *ProspectRepositoryTestSuite) TestEmailActivityIsUniqueOnlyForRowsWithoutUser() {
+	withUser := prospect.Prospect{Email: "repeat@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: uuid.NewString(), Metadata: metadata.Metadata{}}
+	withoutUser := prospect.Prospect{Email: "repeat@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}}
+
+	_, err := s.repository.Create(s.ctx, withUser, 0)
+	s.Require().NoError(err)
+	_, err = s.repository.Create(s.ctx, withUser, 0)
+	s.Require().NoError(err, "rows with a user can share an email and activity")
+	_, err = s.repository.Create(s.ctx, withoutUser, 0)
+	s.Require().NoError(err, "rows with a user do not count against a row without one")
+	_, err = s.repository.Create(s.ctx, withoutUser, 0)
+	s.Require().ErrorIs(err, prospect.ErrEmailActivityAlreadyExists)
+}
+
+func (s *ProspectRepositoryTestSuite) TestListFiltersByUserAndOrg() {
+	userA, userB, org := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	ids := map[string]string{}
+	for name, p := range map[string]prospect.Prospect{
+		"a":      {Email: "a@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: userA, OrgID: org, Metadata: metadata.Metadata{}},
+		"b":      {Email: "b@example.com", Activity: "signup", Status: prospect.Subscribed, UserID: userB, Metadata: metadata.Metadata{}},
+		"public": {Email: "c@example.com", Activity: "signup", Status: prospect.Subscribed, Metadata: metadata.Metadata{}},
+	} {
+		created, err := s.repository.Create(s.ctx, p, 0)
+		s.Require().NoError(err)
+		ids[name] = created.ID
+	}
+
+	type testCase struct {
+		Description string
+		Filter      rql.Filter
+		Want        []string
+		ErrIs       error
+	}
+	var testCases = []testCase{
+		{Description: "user_id eq", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: userA}, Want: []string{"a"}},
+		{Description: "user_id eq an upper-case uuid", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: strings.ToUpper(userA)}, Want: []string{"a"}},
+		{Description: "user_id neq", Filter: rql.Filter{Name: "user_id", Operator: "neq", Value: userA}, Want: []string{"b"}},
+		{Description: "user_id in", Filter: rql.Filter{Name: "user_id", Operator: "in", Value: userA + "," + userB}, Want: []string{"a", "b"}},
+		{Description: "user_id notin", Filter: rql.Filter{Name: "user_id", Operator: "notin", Value: userA}, Want: []string{"b"}},
+		{Description: "user_id like a prefix", Filter: rql.Filter{Name: "user_id", Operator: "like", Value: userA[:8] + "%"}, Want: []string{"a"}},
+		{Description: "user_id notlike a prefix", Filter: rql.Filter{Name: "user_id", Operator: "notlike", Value: userA[:8] + "%"}, Want: []string{"b"}},
+		{Description: "org_id eq", Filter: rql.Filter{Name: "org_id", Operator: "eq", Value: org}, Want: []string{"a"}},
+		{Description: "user_id eq a value that is not a uuid", Filter: rql.Filter{Name: "user_id", Operator: "eq", Value: "not-a-uuid"}, ErrIs: prospect.ErrRepositoryBadInput},
+		{Description: "user_id in a list with a value that is not a uuid", Filter: rql.Filter{Name: "user_id", Operator: "in", Value: userA + ",not-a-uuid"}, ErrIs: prospect.ErrRepositoryBadInput},
+	}
+
+	for _, tc := range testCases {
+		s.Run(tc.Description, func() {
+			query := utils.NewRQLQuery("", defaultOffset, defaultLimit, []rql.Filter{tc.Filter}, []rql.Sort{}, []string{})
+			got, err := s.repository.List(s.ctx, query)
+			if tc.ErrIs != nil {
+				s.Require().ErrorIs(err, tc.ErrIs)
+				return
+			}
+			s.Require().NoError(err)
+			var want, gotIDs []string
+			for _, name := range tc.Want {
+				want = append(want, ids[name])
+			}
+			for _, p := range got.Prospects {
+				if p.Activity == "signup" {
+					gotIDs = append(gotIDs, p.ID)
+				}
+			}
+			s.ElementsMatch(want, gotIDs)
+		})
+	}
+}
+
+func (s *ProspectRepositoryTestSuite) TestCreateWithRepeatWindow() {
+	const (
+		email    = "repeat@example.com"
+		activity = "signup"
+		userID   = "8f1c2a77-3b0e-4c55-9a7e-2f4b6d1c9e30"
+	)
+	request := prospect.Prospect{
+		Name:     "Test User",
+		Email:    email,
+		Activity: activity,
+		Source:   "website",
+		Status:   prospect.Subscribed,
+		Verified: true,
+		UserID:   userID,
+		OrgID:    "3f2b9c1e-7a4d-4e8b-9f10-2c5d6e7f8a90",
+		Metadata: metadata.Metadata{"medium": "web"},
+	}
+	day := 24 * time.Hour
+
+	type testCase struct {
+		Description        string
+		Window             time.Duration
+		EarlierActivity    string        // activity of an earlier request from the same email; empty means none
+		EarlierAge         time.Duration // how long ago the earlier request was saved
+		EarlierWithoutUser bool          // the earlier request has no user
+		RequestWithoutUser bool          // the new request has no user
+		WantErr            error
+		WantRows           int // rows for the email and activity afterwards
+	}
+	var testCases = []testCase{
+		{Description: "saves the first request", Window: time.Hour, WantRows: 1},
+		{Description: "saves nothing for a repeat inside the window", Window: time.Hour, EarlierActivity: activity, EarlierAge: 30 * time.Minute, WantErr: prospect.ErrRecentProspectExists, WantRows: 1},
+		{Description: "saves a repeat once the window has passed", Window: time.Hour, EarlierActivity: activity, EarlierAge: 61 * time.Minute, WantRows: 2},
+		{Description: "saves nothing for a repeat inside a seven day window", Window: 7 * day, EarlierActivity: activity, EarlierAge: 6 * day, WantErr: prospect.ErrRecentProspectExists, WantRows: 1},
+		{Description: "saves a repeat once a seven day window has passed", Window: 7 * day, EarlierActivity: activity, EarlierAge: 8 * day, WantRows: 2},
+		{Description: "saves every repeat when the window is zero", Window: 0, EarlierActivity: activity, EarlierAge: time.Minute, WantRows: 2},
+		{Description: "saves every repeat when the window is negative", Window: -time.Hour, EarlierActivity: activity, EarlierAge: time.Minute, WantRows: 2},
+		{Description: "does not count an earlier request for another activity", Window: time.Hour, EarlierActivity: "newsletter", EarlierAge: time.Minute, WantRows: 1},
+		{Description: "counts an earlier request with no user inside the window", Window: time.Hour, EarlierActivity: activity, EarlierAge: 30 * time.Minute, EarlierWithoutUser: true, WantErr: prospect.ErrRecentProspectExists, WantRows: 1},
+		{Description: "refuses a repeat with no user after the window, by the unique index", Window: time.Hour, EarlierActivity: activity, EarlierAge: 61 * time.Minute, EarlierWithoutUser: true, RequestWithoutUser: true, WantErr: prospect.ErrEmailActivityAlreadyExists, WantRows: 1},
+	}
+
+	for _, tc := range testCases {
+		s.Run(tc.Description, func() {
+			s.Require().NoError(s.cleanup())
+			if tc.EarlierActivity != "" {
+				var earlierUserID any = userID
+				if tc.EarlierWithoutUser {
+					earlierUserID = nil
+				}
+				execSQL(s.T(), s.ctx, s.client, `INSERT INTO prospects (email, activity, status, source, user_id, created_at)
+					VALUES ($1, $2, 'subscribed', '', $3, NOW() - make_interval(secs => $4))`,
+					email, tc.EarlierActivity, earlierUserID, tc.EarlierAge.Seconds())
+			}
+
+			req := request
+			if tc.RequestWithoutUser {
+				req.UserID, req.OrgID = "", ""
+			}
+			got, err := s.repository.Create(s.ctx, req, tc.Window)
+			if tc.WantErr != nil {
+				s.Require().ErrorIs(err, tc.WantErr)
+			} else {
+				s.Require().NoError(err)
+				if diff := cmp.Diff(req, got, cmpopts.IgnoreFields(prospect.Prospect{}, "ID", "CreatedAt", "UpdatedAt", "ChangedAt")); diff != "" {
+					s.T().Fatalf("mismatch (-want +got):\n%s", diff)
+				}
+			}
+			s.Equal(tc.WantRows, s.countProspects(email, activity))
+		})
+	}
+}
+
+func (s *ProspectRepositoryTestSuite) countProspects(email, activity string) int {
+	var count int
+	s.Require().NoError(s.client.DB.QueryRowContext(s.ctx, "SELECT COUNT(*) FROM prospects WHERE email = $1 AND activity = $2", email, activity).Scan(&count))
+	return count
+}
+
 func TestProspectRepository(t *testing.T) {
 	suite.Run(t, new(ProspectRepositoryTestSuite))
 }

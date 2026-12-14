@@ -185,6 +185,13 @@ app:
     # refresh; the cache is still primed once at startup.
     # e.g. 30s, 1m, 5m
     refresh_interval: 1m
+  # prospect configuration
+  prospect:
+    # a request from a signed-in user saves nothing when a prospect with the
+    # same email and activity was saved within this window. 0 turns the check
+    # off. the largest unit is hours, so one day is 24h.
+    # e.g. 1h, 24h
+    repeat_window: 0s
 db:
   driver: postgres
   url: postgres://frontier:@localhost:5432/frontier?sslmode=disable
@@ -346,6 +353,14 @@ An unknown key or rule, a namespace with no rules, or a namespace not shaped lik
 | --------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------- | ------------ |
 | **app.deletion.user_delete_notice.subject**   | Subject of the email. Empty, it is `Your account was deleted`.                     | `"Your account was deleted"` | No           |
 | **app.deletion.user_delete_notice.body**      | HTML body of the email. Empty, it is a short built-in text with the user's email. | `"Hi {{.User.Title}}, ..."`  | No           |
+
+### Prospect Configurations
+
+A signed-in user's request through `CreateCurrentUserProspect` saves nothing when a prospect with the same email and activity was saved within the repeat window. The request still succeeds. The check counts every prospect with that email and activity, including ones from the public endpoint. With the check off, every request saves a new prospect. Two requests at the very same moment can both be saved. See [Prospects](../prospects/introduction.md).
+
+| **Field**                      | **Description**                                                                                                | **Example** | **Required**       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------- | ------------------ |
+| **app.prospect.repeat_window** | How long a repeat request is skipped. `0` turns the check off. The largest unit is hours, so one day is `24h`. | `24h`       | No (default: `0s`) |
 
 ### Admin Configurations
 

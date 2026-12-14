@@ -16,8 +16,7 @@ import (
 
 func (h *ConnectHandler) DeleteProject(ctx context.Context, request *connect.Request[frontierv1beta1.DeleteProjectRequest]) (*connect.Response[frontierv1beta1.DeleteProjectResponse], error) {
 	if err := h.deleterService.DeleteProject(ctx, request.Msg.GetId()); err != nil {
-		var blocked *deleter.BlockedError
-		if errors.As(err, &blocked) {
+		if blocked, ok := errors.AsType[*deleter.BlockedError](err); ok {
 			return nil, deleteBlockedError(ctx, blocked)
 		}
 		if errors.Is(err, project.ErrNotExist) || errors.Is(err, project.ErrInvalidUUID) {
@@ -30,8 +29,7 @@ func (h *ConnectHandler) DeleteProject(ctx context.Context, request *connect.Req
 
 func (h *ConnectHandler) DeleteOrganization(ctx context.Context, request *connect.Request[frontierv1beta1.DeleteOrganizationRequest]) (*connect.Response[frontierv1beta1.DeleteOrganizationResponse], error) {
 	if err := h.deleterService.DeleteOrganization(ctx, request.Msg.GetId()); err != nil {
-		var blocked *deleter.BlockedError
-		if errors.As(err, &blocked) {
+		if blocked, ok := errors.AsType[*deleter.BlockedError](err); ok {
 			return nil, deleteBlockedError(ctx, blocked)
 		}
 		if errors.Is(err, organization.ErrNotExist) || errors.Is(err, organization.ErrInvalidUUID) || errors.Is(err, organization.ErrInvalidID) {

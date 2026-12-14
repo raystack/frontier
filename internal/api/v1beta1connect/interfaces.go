@@ -169,6 +169,7 @@ type CheckoutService interface {
 
 type ProspectService interface {
 	Create(ctx context.Context, prospect prospect.Prospect) (prospect.Prospect, error)
+	CreateUnlessRecent(ctx context.Context, prospect prospect.Prospect) (prospect.Prospect, error)
 	List(ctx context.Context, query *rql.Query) (prospect.ListProspects, error)
 	Get(ctx context.Context, prospectId string) (prospect.Prospect, error)
 	Update(ctx context.Context, prospect prospect.Prospect) (prospect.Prospect, error)

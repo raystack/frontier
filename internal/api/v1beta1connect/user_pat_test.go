@@ -68,7 +68,7 @@ func TestHandler_CreateCurrentUserPAT(t *testing.T) {
 				ExpiresAt: timestamppb.New(testTime),
 			}),
 			want:    nil,
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return invalid argument when expiry is in the past",
@@ -425,7 +425,7 @@ func TestHandler_GetCurrentUserPAT(t *testing.T) {
 				Id: testPATID,
 			}),
 			want:    nil,
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return failed precondition when PAT is disabled",
@@ -829,7 +829,7 @@ func TestHandler_DeleteCurrentUserPAT(t *testing.T) {
 			request: connect.NewRequest(&frontierv1beta1.DeleteCurrentUserPATRequest{
 				Id: testPATID,
 			}),
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return failed precondition when PAT is disabled",
@@ -977,7 +977,7 @@ func TestHandler_UpdateCurrentUserPAT(t *testing.T) {
 				Title:  "updated-title",
 				Scopes: []*frontierv1beta1.PATScope{{RoleId: testRoleID, ResourceType: "app/organization"}},
 			}),
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return failed precondition when PAT is disabled",
@@ -1170,7 +1170,7 @@ func TestHandler_RegenerateCurrentUserPAT(t *testing.T) {
 				Id:        testPATID,
 				ExpiresAt: timestamppb.New(futureExpiry),
 			}),
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return failed precondition when PAT is disabled",
@@ -1499,7 +1499,7 @@ func TestHandler_CheckCurrentUserPATTitle(t *testing.T) {
 				OrgId: testOrgID,
 				Title: "my-token",
 			}),
-			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated),
+			wantErr: connect.NewError(connect.CodePermissionDenied, ErrUnauthorized),
 		},
 		{
 			name: "should return failed precondition when PAT is disabled",

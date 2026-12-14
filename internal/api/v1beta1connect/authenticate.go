@@ -37,8 +37,8 @@ type authFlowRejection struct {
 // toConnectError builds a connect error with details for flow rejection
 func (r authFlowRejection) toConnectError(err error) *connect.Error {
 	connectErr := connect.NewError(r.code, r.err)
-	var flowRejection *authenticate.FlowRejection
-	if !errors.As(err, &flowRejection) {
+	flowRejection, ok := errors.AsType[*authenticate.FlowRejection](err)
+	if !ok {
 		return connectErr
 	}
 	strategy := &frontierv1beta1.AuthStrategy{Name: flowRejection.Strategy}
@@ -408,7 +408,7 @@ func (h *ConnectHandler) getLoggedInUser(ctx context.Context) (authenticate.Prin
 		return principal, err
 	}
 	if principal.Type != schema.UserPrincipal {
-		return principal, connect.NewError(connect.CodePermissionDenied, ErrUnauthenticated)
+		return principal, connect.NewError(connect.CodePermissionDenied, ErrUnauthorized)
 	}
 	return principal, nil
 }

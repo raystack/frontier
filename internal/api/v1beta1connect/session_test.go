@@ -141,8 +141,7 @@ func TestConnectHandler_RevokeSession(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err)
 				if tt.wantErrCode != 0 {
-					var connectErr *connect.Error
-					if assert.True(t, errors.As(err, &connectErr)) {
+					if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
 						assert.Equal(t, tt.wantErrCode, connectErr.Code())
 					}
 				}
@@ -291,8 +290,7 @@ func TestConnectHandler_ListSessions(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err)
 				if tt.wantErrCode != 0 {
-					var connectErr *connect.Error
-					if assert.True(t, errors.As(err, &connectErr)) {
+					if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
 						assert.Equal(t, tt.wantErrCode, connectErr.Code())
 					}
 				}
@@ -569,8 +567,7 @@ func TestConnectHandler_PingUserSession(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err)
 				if tt.wantErrCode != 0 {
-					var connectErr *connect.Error
-					if assert.True(t, errors.As(err, &connectErr)) {
+					if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
 						assert.Equal(t, tt.wantErrCode, connectErr.Code())
 					}
 				}
@@ -740,8 +737,7 @@ func TestConnectHandler_ListUserSessions(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err)
 				if tt.wantErrCode != 0 {
-					var connectErr *connect.Error
-					if assert.True(t, errors.As(err, &connectErr)) {
+					if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
 						assert.Equal(t, tt.wantErrCode, connectErr.Code())
 					}
 				}
@@ -842,8 +838,7 @@ func TestConnectHandler_RevokeUserSession(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err)
 				if tt.wantErrCode != 0 {
-					var connectErr *connect.Error
-					if assert.True(t, errors.As(err, &connectErr)) {
+					if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
 						assert.Equal(t, tt.wantErrCode, connectErr.Code())
 					}
 				}

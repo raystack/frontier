@@ -1611,10 +1611,8 @@ func TestHandler_ListAuditRecords(t *testing.T) {
 			if tt.wantErr != nil {
 				assert.Error(t, err)
 				// Check error codes match for 'connect' errors
-				var connectErr *connect.Error
-				if errors.As(tt.wantErr, &connectErr) {
-					var respErr *connect.Error
-					if errors.As(err, &respErr) {
+				if connectErr, ok := errors.AsType[*connect.Error](tt.wantErr); ok {
+					if respErr, ok := errors.AsType[*connect.Error](err); ok {
 						assert.Equal(t, connectErr.Code(), respErr.Code())
 					}
 				}

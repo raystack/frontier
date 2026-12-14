@@ -418,8 +418,7 @@ func (s *Service) GetUpcoming(ctx context.Context, customerID string) (Invoice, 
 		},
 	})
 	if err != nil {
-		var stripeErr *stripe.Error
-		if errors.As(err, &stripeErr) && stripeErr.Code == stripe.ErrorCodeInvoiceUpcomingNone {
+		if stripeErr, ok := errors.AsType[*stripe.Error](err); ok && stripeErr.Code == stripe.ErrorCodeInvoiceUpcomingNone {
 			s.log.DebugContext(ctx, "no upcoming invoice", "error", stripeErr)
 			return Invoice{}, nil
 		}

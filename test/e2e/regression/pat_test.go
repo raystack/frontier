@@ -1044,6 +1044,28 @@ func (s *PATRegressionTestSuite) TestPATCannotCheckOrDeleteItsOwnersAccount() {
 	})
 }
 
+func (s *PATRegressionTestSuite) TestPATCannotCreateItsOwnersProspect() {
+	_, userCtx := signUpUser(s.T(), s.testBench.Client, "pat-prospect@raystack.org")
+	orgResp, err := s.testBench.Client.CreateOrganization(userCtx, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+		Body: &frontierv1beta1.OrganizationRequestBody{Name: "org-pat-prospect"},
+	}))
+	s.Require().NoError(err)
+	orgID := orgResp.Msg.GetOrganization().GetId()
+	_, patToken := s.createPAT(userCtx, orgID, "pat-prospect", []*frontierv1beta1.PATScope{
+		{RoleId: s.roleID(schema.RoleOrganizationViewer), ResourceType: schema.OrganizationNamespace},
+	})
+	patCtx := getPATCtx(patToken)
+
+	for _, org := range []string{"", orgID} {
+		_, err := s.testBench.Client.CreateCurrentUserProspect(patCtx, connect.NewRequest(&frontierv1beta1.CreateCurrentUserProspectRequest{
+			Activity: "pat-prospect",
+			OrgId:    org,
+		}))
+		s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(err), "org_id=%q", org)
+		s.Assert().ErrorContains(err, "personal access token", "org_id=%q", org)
+	}
+}
+
 func TestEndToEndPATRegressionTestSuite(t *testing.T) {
 	suite.Run(t, new(PATRegressionTestSuite))
 }

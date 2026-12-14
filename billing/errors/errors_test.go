@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"testing"
 
@@ -66,6 +67,12 @@ func TestTranslateStripeError(t *testing.T) {
 			wantMsg:  "billing provider is unavailable: could not reach the billing provider",
 		},
 		{
+			name:     "network failure outside a url error",
+			err:      &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")},
+			wantKind: ErrProviderUnavailable,
+			wantMsg:  "billing provider is unavailable: could not reach the billing provider",
+		},
+		{
 			name: "canceled request stays unchanged",
 			err:  fmt.Errorf("get customer: %w", context.Canceled),
 		},
@@ -103,8 +110,7 @@ func TestTranslateStripeError(t *testing.T) {
 				assert.Equal(t, tt.wantMsg, got.Error())
 			}
 
-			var inputStripeErr *stripe.Error
-			if errors.As(tt.err, &inputStripeErr) {
+			if _, ok := errors.AsType[*stripe.Error](tt.err); ok {
 				var stripeErr *stripe.Error
 				assert.ErrorAs(t, got, &stripeErr)
 			}

@@ -17,6 +17,7 @@ import (
 	"github.com/raystack/frontier/core/authenticate"
 	testusers "github.com/raystack/frontier/core/authenticate/test_users"
 	"github.com/raystack/frontier/core/deleter"
+	"github.com/raystack/frontier/core/prospect"
 	"github.com/raystack/frontier/pkg/webhook"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
@@ -134,6 +135,7 @@ func (s *APIRegressionTestSuite) SetupSuite() {
 					computeVolumeNamespace: {deleter.ParentProject: deleter.RuleAllow, deleter.ParentOrganization: deleter.RuleAllow},
 				},
 			},
+			Prospect: prospect.Config{RepeatWindow: time.Hour},
 		},
 	}
 
@@ -5562,6 +5564,69 @@ func (s *APIRegressionTestSuite) TestOrganizationDeleteRefusedWhileResourcesBloc
 
 		s.Assert().True(checkOrg().GetCanDelete())
 		s.Assert().NoError(deleteOrg())
+	})
+}
+
+func (s *APIRegressionTestSuite) TestCreateCurrentUserProspect() {
+	ctxOrgAdminAuth := testbench.ContextWithAuth(context.Background(), s.adminCookie)
+	userID, userCtx := signUpUser(s.T(), s.testBench.Client, "current-user-prospect@raystack.org")
+	me, err := s.testBench.Client.GetCurrentUser(userCtx, connect.NewRequest(&frontierv1beta1.GetCurrentUserRequest{}))
+	s.Require().NoError(err)
+
+	createOrg := func(ctx context.Context, name string) string {
+		resp, err := s.testBench.Client.CreateOrganization(ctx, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+			Body: &frontierv1beta1.OrganizationRequestBody{Title: name, Name: name},
+		}))
+		s.Require().NoError(err)
+		return resp.Msg.GetOrganization().GetId()
+	}
+	ownOrgID := createOrg(userCtx, "current-user-prospect-own")
+	otherOrgID := createOrg(ctxOrgAdminAuth, "current-user-prospect-other")
+
+	create := func(activity, orgID string) error {
+		_, err := s.testBench.Client.CreateCurrentUserProspect(userCtx, connect.NewRequest(&frontierv1beta1.CreateCurrentUserProspectRequest{
+			Activity: activity,
+			Source:   "e2e",
+			OrgId:    orgID,
+		}))
+		return err
+	}
+	savedOrgIDs := func(activity string) []string {
+		var orgIDs []string
+		s.Require().NoError(s.dbc.SelectContext(context.Background(), &orgIDs,
+			"SELECT COALESCE(org_id::text, '') FROM prospects WHERE user_id = $1 AND activity = $2", userID, activity))
+		return orgIDs
+	}
+
+	s.Run("saves a prospect with the user's name and email, and no org", func() {
+		s.Require().NoError(create("no-org", ""))
+		var saved struct {
+			Name     string `db:"name"`
+			Email    string `db:"email"`
+			Verified bool   `db:"verified"`
+			OrgID    string `db:"org_id"`
+		}
+		s.Require().NoError(s.dbc.GetContext(context.Background(), &saved,
+			"SELECT name, email, verified, COALESCE(org_id::text, '') AS org_id FROM prospects WHERE user_id = $1 AND activity = $2", userID, "no-org"))
+		s.Assert().Equal(me.Msg.GetUser().GetTitle(), saved.Name)
+		s.Assert().Equal(me.Msg.GetUser().GetEmail(), saved.Email)
+		s.Assert().True(saved.Verified)
+		s.Assert().Empty(saved.OrgID)
+	})
+
+	s.Run("saves nothing for a repeat inside the window, even with an org", func() {
+		s.Require().NoError(create("no-org", ownOrgID))
+		s.Assert().Equal([]string{""}, savedOrgIDs("no-org"))
+	})
+
+	s.Run("saves a prospect for an org the user belongs to", func() {
+		s.Require().NoError(create("own-org", ownOrgID))
+		s.Assert().Equal([]string{ownOrgID}, savedOrgIDs("own-org"))
+	})
+
+	s.Run("refuses an org the user does not belong to", func() {
+		s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(create("other-org", otherOrgID)))
+		s.Assert().Empty(savedOrgIDs("other-org"))
 	})
 }
 

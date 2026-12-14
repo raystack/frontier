@@ -440,10 +440,10 @@ func TestConnectHandler_CreateGroup(t *testing.T) {
 			got, err := h.CreateGroup(context.Background(), tt.request)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -558,10 +558,10 @@ func TestConnectHandler_GetGroup(t *testing.T) {
 			got, err := h.GetGroup(context.Background(), tt.request)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -826,10 +826,10 @@ func TestConnectHandler_UpdateGroup(t *testing.T) {
 			got, err := h.UpdateGroup(context.Background(), tt.request)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)
@@ -954,10 +954,10 @@ func TestConnectHandler_ListOrganizationGroups(t *testing.T) {
 			got, err := h.ListOrganizationGroups(context.Background(), tt.request)
 			if tt.wantErr {
 				assert.Error(t, err)
-				connectErr := &connect.Error{}
-				assert.True(t, errors.As(err, &connectErr))
-				assert.Equal(t, tt.wantErrCode, connectErr.Code())
-				assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				if connectErr, ok := errors.AsType[*connect.Error](err); assert.True(t, ok) {
+					assert.Equal(t, tt.wantErrCode, connectErr.Code())
+					assert.Contains(t, connectErr.Message(), tt.wantErrMsg.Error())
+				}
 				assert.Nil(t, got)
 			} else {
 				assert.NoError(t, err)

@@ -561,6 +561,9 @@ const (
 	// FrontierServiceCreateProspectPublicProcedure is the fully-qualified name of the FrontierService's
 	// CreateProspectPublic RPC.
 	FrontierServiceCreateProspectPublicProcedure = "/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic"
+	// FrontierServiceCreateCurrentUserProspectProcedure is the fully-qualified name of the
+	// FrontierService's CreateCurrentUserProspect RPC.
+	FrontierServiceCreateCurrentUserProspectProcedure = "/raystack.frontier.v1beta1.FrontierService/CreateCurrentUserProspect"
 	// FrontierServiceCreateAuditRecordProcedure is the fully-qualified name of the FrontierService's
 	// CreateAuditRecord RPC.
 	FrontierServiceCreateAuditRecordProcedure = "/raystack.frontier.v1beta1.FrontierService/CreateAuditRecord"
@@ -802,6 +805,7 @@ type FrontierServiceClient interface {
 	BillingWebhookCallback(context.Context, *connect.Request[v1beta1.BillingWebhookCallbackRequest]) (*connect.Response[v1beta1.BillingWebhookCallbackResponse], error)
 	// Prospects
 	CreateProspectPublic(context.Context, *connect.Request[v1beta1.CreateProspectPublicRequest]) (*connect.Response[v1beta1.CreateProspectPublicResponse], error)
+	CreateCurrentUserProspect(context.Context, *connect.Request[v1beta1.CreateCurrentUserProspectRequest]) (*connect.Response[v1beta1.CreateCurrentUserProspectResponse], error)
 	// Audit Records
 	CreateAuditRecord(context.Context, *connect.Request[v1beta1.CreateAuditRecordRequest]) (*connect.Response[v1beta1.CreateAuditRecordResponse], error)
 	// Personal Access Token
@@ -1888,6 +1892,12 @@ func NewFrontierServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(frontierServiceMethods.ByName("CreateProspectPublic")),
 			connect.WithClientOptions(opts...),
 		),
+		createCurrentUserProspect: connect.NewClient[v1beta1.CreateCurrentUserProspectRequest, v1beta1.CreateCurrentUserProspectResponse](
+			httpClient,
+			baseURL+FrontierServiceCreateCurrentUserProspectProcedure,
+			connect.WithSchema(frontierServiceMethods.ByName("CreateCurrentUserProspect")),
+			connect.WithClientOptions(opts...),
+		),
 		createAuditRecord: connect.NewClient[v1beta1.CreateAuditRecordRequest, v1beta1.CreateAuditRecordResponse](
 			httpClient,
 			baseURL+FrontierServiceCreateAuditRecordProcedure,
@@ -2124,6 +2134,7 @@ type frontierServiceClient struct {
 	getUpcomingInvoice             *connect.Client[v1beta1.GetUpcomingInvoiceRequest, v1beta1.GetUpcomingInvoiceResponse]
 	billingWebhookCallback         *connect.Client[v1beta1.BillingWebhookCallbackRequest, v1beta1.BillingWebhookCallbackResponse]
 	createProspectPublic           *connect.Client[v1beta1.CreateProspectPublicRequest, v1beta1.CreateProspectPublicResponse]
+	createCurrentUserProspect      *connect.Client[v1beta1.CreateCurrentUserProspectRequest, v1beta1.CreateCurrentUserProspectResponse]
 	createAuditRecord              *connect.Client[v1beta1.CreateAuditRecordRequest, v1beta1.CreateAuditRecordResponse]
 	createCurrentUserPAT           *connect.Client[v1beta1.CreateCurrentUserPATRequest, v1beta1.CreateCurrentUserPATResponse]
 	listRolesForPAT                *connect.Client[v1beta1.ListRolesForPATRequest, v1beta1.ListRolesForPATResponse]
@@ -3049,6 +3060,12 @@ func (c *frontierServiceClient) CreateProspectPublic(ctx context.Context, req *c
 	return c.createProspectPublic.CallUnary(ctx, req)
 }
 
+// CreateCurrentUserProspect calls
+// raystack.frontier.v1beta1.FrontierService.CreateCurrentUserProspect.
+func (c *frontierServiceClient) CreateCurrentUserProspect(ctx context.Context, req *connect.Request[v1beta1.CreateCurrentUserProspectRequest]) (*connect.Response[v1beta1.CreateCurrentUserProspectResponse], error) {
+	return c.createCurrentUserProspect.CallUnary(ctx, req)
+}
+
 // CreateAuditRecord calls raystack.frontier.v1beta1.FrontierService.CreateAuditRecord.
 func (c *frontierServiceClient) CreateAuditRecord(ctx context.Context, req *connect.Request[v1beta1.CreateAuditRecordRequest]) (*connect.Response[v1beta1.CreateAuditRecordResponse], error) {
 	return c.createAuditRecord.CallUnary(ctx, req)
@@ -3309,6 +3326,7 @@ type FrontierServiceHandler interface {
 	BillingWebhookCallback(context.Context, *connect.Request[v1beta1.BillingWebhookCallbackRequest]) (*connect.Response[v1beta1.BillingWebhookCallbackResponse], error)
 	// Prospects
 	CreateProspectPublic(context.Context, *connect.Request[v1beta1.CreateProspectPublicRequest]) (*connect.Response[v1beta1.CreateProspectPublicResponse], error)
+	CreateCurrentUserProspect(context.Context, *connect.Request[v1beta1.CreateCurrentUserProspectRequest]) (*connect.Response[v1beta1.CreateCurrentUserProspectResponse], error)
 	// Audit Records
 	CreateAuditRecord(context.Context, *connect.Request[v1beta1.CreateAuditRecordRequest]) (*connect.Response[v1beta1.CreateAuditRecordResponse], error)
 	// Personal Access Token
@@ -4391,6 +4409,12 @@ func NewFrontierServiceHandler(svc FrontierServiceHandler, opts ...connect.Handl
 		connect.WithSchema(frontierServiceMethods.ByName("CreateProspectPublic")),
 		connect.WithHandlerOptions(opts...),
 	)
+	frontierServiceCreateCurrentUserProspectHandler := connect.NewUnaryHandler(
+		FrontierServiceCreateCurrentUserProspectProcedure,
+		svc.CreateCurrentUserProspect,
+		connect.WithSchema(frontierServiceMethods.ByName("CreateCurrentUserProspect")),
+		connect.WithHandlerOptions(opts...),
+	)
 	frontierServiceCreateAuditRecordHandler := connect.NewUnaryHandler(
 		FrontierServiceCreateAuditRecordProcedure,
 		svc.CreateAuditRecord,
@@ -4801,6 +4825,8 @@ func NewFrontierServiceHandler(svc FrontierServiceHandler, opts ...connect.Handl
 			frontierServiceBillingWebhookCallbackHandler.ServeHTTP(w, r)
 		case FrontierServiceCreateProspectPublicProcedure:
 			frontierServiceCreateProspectPublicHandler.ServeHTTP(w, r)
+		case FrontierServiceCreateCurrentUserProspectProcedure:
+			frontierServiceCreateCurrentUserProspectHandler.ServeHTTP(w, r)
 		case FrontierServiceCreateAuditRecordProcedure:
 			frontierServiceCreateAuditRecordHandler.ServeHTTP(w, r)
 		case FrontierServiceCreateCurrentUserPATProcedure:
@@ -5534,6 +5560,10 @@ func (UnimplementedFrontierServiceHandler) BillingWebhookCallback(context.Contex
 
 func (UnimplementedFrontierServiceHandler) CreateProspectPublic(context.Context, *connect.Request[v1beta1.CreateProspectPublicRequest]) (*connect.Response[v1beta1.CreateProspectPublicResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raystack.frontier.v1beta1.FrontierService.CreateProspectPublic is not implemented"))
+}
+
+func (UnimplementedFrontierServiceHandler) CreateCurrentUserProspect(context.Context, *connect.Request[v1beta1.CreateCurrentUserProspectRequest]) (*connect.Response[v1beta1.CreateCurrentUserProspectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raystack.frontier.v1beta1.FrontierService.CreateCurrentUserProspect is not implemented"))
 }
 
 func (UnimplementedFrontierServiceHandler) CreateAuditRecord(context.Context, *connect.Request[v1beta1.CreateAuditRecordRequest]) (*connect.Response[v1beta1.CreateAuditRecordResponse], error) {

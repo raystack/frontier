@@ -256,6 +256,14 @@ app:
     # e.g. 30s, 1m, 5m
     refresh_interval: 1m
 
+  # prospect configuration
+  prospect:
+    # a request from a signed-in user saves nothing when a prospect with the
+    # same email and activity was saved within this window. 0 turns the check
+    # off. the largest unit is hours, so one day is 24h.
+    # e.g. 1h, 24h
+    repeat_window: 0s
+
 db:
   driver: postgres
   url: postgres://frontier:@localhost:5432/frontier?sslmode=disable
