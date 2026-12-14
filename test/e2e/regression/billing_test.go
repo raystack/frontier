@@ -1604,14 +1604,17 @@ func (s *BillingRegressionTestSuite) TestCheckFeatureEntitlementAPI() {
 		s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(err))
 	})
 	s.Run("6. should tell a member of a disabled org that the org is disabled", func() {
-		disabledOrgResp, err := s.testBench.Client.CreateOrganization(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+		memberCookie, err := testbench.AuthenticateUser(context.Background(), s.testBench.Client, "entitlement-member@raystack.org")
+		s.Require().NoError(err)
+		ctxMember := testbench.ContextWithAuth(context.Background(), memberCookie)
+
+		disabledOrgResp, err := s.testBench.Client.CreateOrganization(ctxMember, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
 			Body: &frontierv1beta1.OrganizationRequestBody{
 				Name: "org-entitlement-disabled",
 			},
 		}))
 		s.Require().NoError(err)
 		disabledOrgID := disabledOrgResp.Msg.GetOrganization().GetId()
-		_, ctxMember := s.createServiceUserContext(ctxOrgAdminAuth, disabledOrgID)
 
 		_, err = s.testBench.Client.DisableOrganization(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.DisableOrganizationRequest{Id: disabledOrgID}))
 		s.Require().NoError(err)
