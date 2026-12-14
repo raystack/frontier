@@ -90,10 +90,10 @@ func TestHandler_CreateProspectPublic(t *testing.T) {
 			err:  nil,
 		},
 		{
-			title: "should return success if prospect service return nil error",
+			title: "should return success and save the prospect with no user",
 			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
 				ms.On("Validate", mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
-				ps.On("Create", mock.Anything, mock.Anything).Return(prospect.Prospect{
+				ps.On("Create", mock.Anything, mock.MatchedBy(func(p prospect.Prospect) bool { return p.UserID == "" })).Return(prospect.Prospect{
 					ID:        "id-1",
 					Email:     "test@example.com",
 					Activity:  "newsletter",
@@ -356,10 +356,10 @@ func TestHandler_CreateProspect(t *testing.T) {
 			err:  connect.NewError(connect.CodeAlreadyExists, ErrConflictRequest),
 		},
 		{
-			title: "should return success if prospect service return nil error",
+			title: "should return success and save the prospect with no user",
 			setup: func(ctx context.Context, ps *mocks.ProspectService, ms *mocks.MetaSchemaService) context.Context {
 				ms.On("Validate", mock.AnythingOfType("metadata.Metadata"), prospectMetaSchema).Return(nil)
-				ps.On("Create", mock.Anything, mock.Anything).Return(prospect.Prospect{
+				ps.On("Create", mock.Anything, mock.MatchedBy(func(p prospect.Prospect) bool { return p.UserID == "" })).Return(prospect.Prospect{
 					ID:        "id-1",
 					Email:     "test@example.com",
 					Activity:  "newsletter",

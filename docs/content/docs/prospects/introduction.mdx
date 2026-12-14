@@ -48,7 +48,7 @@ Every saved prospect creates an audit log, and Frontier sends it to webhook endp
 - `app.user.prospect.created`: a signed-in user's own request, through `CreateCurrentUserProspect`. The event names the user in `data.metadata.user_id`.
 - `app.prospect.created`: a prospect saved through `CreateProspectPublic` or the admin endpoint. It has no user.
 
-Both actions carry the same fields. To act only on requests from signed-in users, subscribe to `app.user.prospect.created`. A request that saves nothing, such as a repeat, sends no event.
+Both actions carry the same fields. To act only on requests from signed-in users, subscribe to `app.user.prospect.created`. To get every saved prospect, subscribe to both actions. A request that saves nothing, such as a repeat, sends no event.
 
 An example webhook payload for a signed-in user's request:
 
