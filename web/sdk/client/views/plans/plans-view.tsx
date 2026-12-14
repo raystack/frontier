@@ -182,12 +182,13 @@ export function PlansView({ slots }: PlansViewProps = {}) {
             plan={plan}
             currentPlan={currentPlanPricing}
             selectedInterval={selectedIntervals[plan.slug]}
-            onIntervalChange={interval =>
+            onIntervalChange={interval => {
+              if (!plan.intervals[interval]) return;
               setIntervalOverrides(prev => ({
                 ...prev,
                 [plan.slug]: interval
-              }))
-            }
+              }));
+            }}
             allowAction={canChangePlan}
             onConfirmPlanChange={payload =>
               confirmPlanChangeHandle.openWithPayload(payload)
