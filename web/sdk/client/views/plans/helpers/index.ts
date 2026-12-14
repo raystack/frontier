@@ -24,6 +24,7 @@ export function groupPlansPricingByInterval(plans: Plan[]) {
 
     const planMetadata = (plan?.metadata as Record<string, string>) || {};
     plansMap[slug].intervals[planInterval] = {
+      plan,
       planId: plan?.id || '',
       planName: plan?.name || '',
       interval: planInterval,

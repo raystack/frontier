@@ -9,16 +9,19 @@ import {
   PlanIntervalPricing
 } from '~/src/types';
 import checkCircle from '~/client/assets/check-circle.svg';
+import crossCircle from '~/client/assets/cross-circle.svg';
 import { FeatureInfo } from '~/client/views/plans/components/feature-info';
 import styles from './feature-table.module.css';
 
 /*
  * Normalises a feature cell value to a string.
- * - Falsy values (missing, '', false, 0) become '-'.
- * - Plain values go through String(), so lowercasing a number or boolean doesn't throw.
+ * - Missing values (undefined, null) and false become ''.
+ * - Other values go through String(), so 0 shows as "0" and lowercasing a number or boolean doesn't throw.
  */
 function normalizeFeatureValue(value: unknown): string {
-  return value ? String(value) : '-';
+  return value === undefined || value === null || value === false
+    ? ''
+    : String(value);
 }
 
 /*
@@ -41,7 +44,9 @@ function FeatureValueCell({ feature, plan }: FeatureValueCellProps) {
     .map(name => get(planFeature.metadata, name))
     .filter(value => value !== undefined);
   const value = normalizeFeatureValue(productMetaDataFeatureValues?.[0]);
-  const isAvailable = value.toLowerCase() === 'true';
+  const normalizedValue = value.toLowerCase();
+  const isAvailable = normalizedValue === 'true';
+  const isUnavailable = !normalizedValue || normalizedValue === 'false';
 
   return (
     <Flex className={`${styles.cell} ${styles.valueCell}`}>
@@ -49,7 +54,13 @@ function FeatureValueCell({ feature, plan }: FeatureValueCellProps) {
         <Image
           src={checkCircle as unknown as string}
           alt="available"
-          className={styles.checkIcon}
+          className={styles.valueIcon}
+        />
+      ) : isUnavailable ? (
+        <Image
+          src={crossCircle as unknown as string}
+          alt="unavailable"
+          className={styles.valueIcon}
         />
       ) : (
         <Text size="regular" variant="secondary" style={{ textAlign: 'center', flex: 1 }}>

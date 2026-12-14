@@ -24,6 +24,8 @@ import {
   IntervalPricingWithPlan,
   PlanIntervalPricing
 } from '~/src/types';
+import type { Plan } from '@raystack/proton/frontier';
+import type { PlanActionKind, Slot } from '~/shared/types';
 import styles from './plan-card.module.css';
 
 export interface PlanCardProps {
@@ -33,6 +35,15 @@ export interface PlanCardProps {
   onIntervalChange: (interval: IntervalKeys) => void;
   allowAction: boolean;
   onConfirmPlanChange?: (payload: { planId: string; amount?: number; currency?: string }) => void;
+  planCard?: Slot<{
+    kind: PlanActionKind;
+    plan: Plan;
+    allowAction: boolean;
+    intervals: IntervalKeys[];
+    selectedInterval: IntervalKeys;
+    onIntervalChange: (interval: IntervalKeys) => void;
+    onChangePlan: () => void;
+  }>;
 }
 
 export function PlanCard({
@@ -41,7 +52,8 @@ export function PlanCard({
   selectedInterval,
   onIntervalChange,
   allowAction,
-  onConfirmPlanChange
+  onConfirmPlanChange,
+  planCard
 }: PlanCardProps) {
   const { config } = useFrontier();
 
@@ -90,6 +102,7 @@ export function PlanCard({
 
     if (isCurrentPlanSelectedPlan || isCurrentPlanBasePlan) {
       return {
+        kind: 'current',
         disabled: true,
         btnLabel: 'Current',
         btnLoadingLabel: 'Current',
@@ -116,17 +129,18 @@ export function PlanCard({
   ]);
 
   const onPlanActionClick = useCallback(() => {
+    if (action.kind === 'current') return;
     onConfirmPlanChange?.({
       planId: selectedIntervalPricing?.planId,
       amount: selectedIntervalPricing?.amount,
       currency: selectedIntervalPricing?.currency
     });
-  }, [onConfirmPlanChange, selectedIntervalPricing]);
+  }, [action.kind, onConfirmPlanChange, selectedIntervalPricing]);
 
   const isFree = !selectedIntervalPricing?.amount;
 
   // Trial logic
-  const isUpgrade = action.btnLabel === 'Upgrade';
+  const isUpgrade = action.kind === 'upgrade';
   const planHasTrial = useMemo(() => hasTrial(plans), [plans]);
   const planIds = useMemo(() => plans.map(p => p.planId), [plans]);
 
@@ -163,6 +177,23 @@ export function PlanCard({
       }
     });
   }, [checkoutPlan, selectedIntervalPricing?.planId]);
+
+  const customCard = planCard?.({
+    kind: action.kind,
+    plan: selectedIntervalPricing?.plan,
+    allowAction,
+    intervals: planIntervals,
+    selectedInterval,
+    onIntervalChange,
+    onChangePlan: onPlanActionClick
+  });
+  if (customCard != null && typeof customCard !== 'boolean') {
+    return (
+      <Flex direction="column" className={styles.customCard}>
+        {customCard}
+      </Flex>
+    );
+  }
 
   return (
     <Flex direction="column" gap={6} className={styles.card}>

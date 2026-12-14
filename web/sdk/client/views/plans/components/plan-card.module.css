@@ -10,6 +10,11 @@
   background: var(--rs-color-background-base-primary);
 }
 
+.customCard {
+  width: 272px;
+  min-width: 272px;
+}
+
 .actionBtn {
   width: 100%;
 }

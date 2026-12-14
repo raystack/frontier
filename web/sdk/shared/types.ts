@@ -98,6 +98,8 @@ export type DeleteBlockedContext = DeleteBlockedPayload & {
   close: () => void;
 };
 
+export type PlanActionKind = 'current' | 'upgrade' | 'downgrade' | 'change';
+
 export interface FrontierProviderSlots {
   deleteBlockedDialog?: Slot<DeleteBlockedContext>;
 }

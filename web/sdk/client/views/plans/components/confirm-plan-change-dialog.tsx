@@ -99,7 +99,7 @@ function ConfirmPlanChangeContent({
 
   const handleClose = useCallback(() => handle.close(), [handle]);
 
-  const isUpgrade = planAction.btnLabel === 'Upgrade';
+  const isUpgrade = planAction.kind === 'upgrade';
 
   const isAlreadySubscribed = activeSubscription?.planId !== undefined;
   const isCheckoutRequired =
