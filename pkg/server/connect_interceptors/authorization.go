@@ -135,13 +135,7 @@ var authorizationSkipEndpoints = map[string]bool{
 
 	"/raystack.frontier.v1beta1.FrontierService/BillingWebhookCallback": true,
 
-	// TODO(kushsharma): for now we are allowing all requests to billing
-	// entitlement checks. Ideally we should only allow requests for
-	// features that are enabled for the user. One flaw with this is anyone
-	// can potentially check if a feature is enabled for an org by making a
-	// request to this endpoint.
-	"/raystack.frontier.v1beta1.FrontierService/CheckFeatureEntitlement": true,
-	"/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic":    true,
+	"/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic": true,
 
 	"/raystack.frontier.v1beta1.FrontierService/ListSessions":    true,
 	"/raystack.frontier.v1beta1.FrontierService/PingUserSession": true,
@@ -983,6 +977,21 @@ var authorizationValidationMap = map[string]func(ctx context.Context, handler *v
 	"/raystack.frontier.v1beta1.FrontierService/CheckCreditEntitlement": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
 		pbreq := req.(*connect.Request[frontierv1beta1.CheckCreditEntitlementRequest])
 		return handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: pbreq.Msg.GetOrgId()}, schema.GetPermission, req)
+	},
+	"/raystack.frontier.v1beta1.FrontierService/CheckFeatureEntitlement": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
+		pbreq := req.(*connect.Request[frontierv1beta1.CheckFeatureEntitlementRequest])
+		orgErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: pbreq.Msg.GetOrgId()}, schema.GetPermission, req)
+		if orgErr == nil {
+			return nil
+		}
+		platformErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.PlatformNamespace, ID: schema.PlatformID}, schema.PlatformCheckPermission, req)
+		if platformErr == nil {
+			return nil
+		}
+		if connect.CodeOf(orgErr) == connect.CodeFailedPrecondition {
+			return orgErr
+		}
+		return platformErr
 	},
 	"/raystack.frontier.v1beta1.FrontierService/UpdateBillingAccount": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
 		pbreq := req.(*connect.Request[frontierv1beta1.UpdateBillingAccountRequest])
