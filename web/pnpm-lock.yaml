@@ -61,8 +61,8 @@ importers:
         specifier: workspace:^
         version: link:../../sdk
       '@raystack/proton':
-        specifier: 0.1.0-94668c362cad03165629c14c7b1abf753e885496
-        version: 0.1.0-94668c362cad03165629c14c7b1abf753e885496(@tanstack/query-core@5.90.20)(@tanstack/react-query@5.90.21(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        specifier: 0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de
+        version: 0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de(@tanstack/query-core@5.90.20)(@tanstack/react-query@5.90.21(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@stitches/react':
         specifier: ^1.2.8
         version: 1.2.8(react@19.2.4)
@@ -1585,14 +1585,6 @@ packages:
       react-dom: ^19
     peerDependenciesMeta:
       '@types/react':
-        optional: true
-
-  '@raystack/proton@0.1.0-94668c362cad03165629c14c7b1abf753e885496':
-    resolution: {integrity: sha512-C1dqPzOnF0Pb1Pyx5kKUPFtclNFravCNVM1kpfvgk2dUgkNlYd7kDCQpma0LOhs/gkddt2usu+U4qRjhykgyQQ==}
-    peerDependencies:
-      '@tanstack/react-query': ^5.0.0
-    peerDependenciesMeta:
-      '@tanstack/react-query':
         optional: true
 
   '@raystack/proton@0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de':
@@ -8075,20 +8067,6 @@ snapshots:
     transitivePeerDependencies:
       - '@date-fns/tz'
       - date-fns
-
-  '@raystack/proton@0.1.0-94668c362cad03165629c14c7b1abf753e885496(@tanstack/query-core@5.90.20)(@tanstack/react-query@5.90.21(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
-    dependencies:
-      '@bufbuild/protobuf': 2.11.0
-      '@connectrpc/connect': 2.1.1(@bufbuild/protobuf@2.11.0)
-      '@connectrpc/connect-query': 2.1.1(@bufbuild/protobuf@2.11.0)(@connectrpc/connect@2.1.1(@bufbuild/protobuf@2.11.0))(@tanstack/query-core@5.90.20)(@tanstack/react-query@5.90.21(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      '@protobuf-ts/runtime': 2.11.1
-      '@protobuf-ts/runtime-rpc': 2.11.1
-    optionalDependencies:
-      '@tanstack/react-query': 5.90.21(react@19.2.4)
-    transitivePeerDependencies:
-      - '@tanstack/query-core'
-      - react
-      - react-dom
 
   '@raystack/proton@0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de(@tanstack/query-core@5.90.20)(@tanstack/react-query@5.90.21(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
     dependencies:
