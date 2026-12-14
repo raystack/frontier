@@ -189,7 +189,7 @@ export function PlanCard({
     onIntervalChange,
     onChangePlan: onPlanActionClick
   });
-  if (customCard !== undefined) {
+  if (customCard != null && typeof customCard !== 'boolean') {
     return (
       <Flex direction="column" className={styles.customCard}>
         {customCard}
