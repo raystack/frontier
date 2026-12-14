@@ -98,7 +98,8 @@ const (
 	BillingAccountDetailsUpdatedEvent EventName = "app.billing.account.details.updated"
 	BillingCheckoutDeletedEvent       EventName = "app.billing.checkout.deleted"
 
-	ProspectCreatedEvent EventName = "app.prospect.created"
+	ProspectCreatedEvent     EventName = "app.prospect.created"
+	UserProspectCreatedEvent EventName = "app.user.prospect.created"
 )
 
 var systemEvents = []EventName{

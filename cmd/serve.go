@@ -625,7 +625,7 @@ func buildAPIDependencies(
 	auditService := audit.NewService("frontier",
 		auditRepository, webhookService,
 		audit.WithLogPublisher(logPublisher),
-		audit.WithIgnoreList(slices.Concat(cfg.Log.IgnoredAuditEvents, []string{audit.ProspectCreatedEvent.String()})),
+		audit.WithIgnoreList(slices.Concat(cfg.Log.IgnoredAuditEvents, []string{audit.ProspectCreatedEvent.String(), audit.UserProspectCreatedEvent.String()})),
 	)
 
 	dependencies := api.Deps{
