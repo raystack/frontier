@@ -6,6 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/raystack/frontier/billing/customer"
+	"github.com/raystack/frontier/billing/product"
+	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/authenticate"
 	"github.com/raystack/frontier/core/group"
 	"github.com/raystack/frontier/core/invitation"
@@ -35,6 +37,7 @@ var (
 	testAuthzSvUserID  = "55555555-5555-5555-5555-555555555555"
 	testAuthzResID     = "66666666-6666-6666-6666-666666666666"
 	testAuthzPATID     = "77777777-7777-7777-7777-777777777777"
+	testAuthzBillingID = "88888888-8888-8888-8888-888888888888"
 )
 
 type authorizeMocks struct {
@@ -484,4 +487,34 @@ func TestCheckPlanEntitlement(t *testing.T) {
 			connect.NewRequest(&frontierv1beta1.CreateOrganizationResourceRequest{}))
 		assert.NoError(t, err)
 	})
+
+	seatLimitTests := []struct {
+		name           string
+		eligibilityErr error
+	}{
+		{name: "org within its seat limit passes", eligibilityErr: nil},
+		{name: "org over its seat limit is refused", eligibilityErr: product.ErrPerSeatLimitReached},
+	}
+	for _, tt := range seatLimitTests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, m := newAuthorizeHandler(t)
+			customerSvc := mocks.NewCustomerService(t)
+			entitlementSvc := mocks.NewEntitlementService(t)
+			h.customerService = customerSvc
+			h.entitlementService = entitlementSvc
+			m.orgSvc.EXPECT().GetRaw(mock.Anything, testAuthzOrgID).Return(organization.Organization{ID: testAuthzOrgID}, nil)
+			customerSvc.EXPECT().List(mock.Anything, customer.Filter{OrgID: testAuthzOrgID}).
+				Return([]customer.Customer{{ID: testAuthzBillingID, OrgID: testAuthzOrgID}}, nil)
+			entitlementSvc.EXPECT().CheckPlanEligibility(mock.Anything, testAuthzBillingID, testAuthzOrgID).Return(tt.eligibilityErr)
+
+			ctx := audit.SetContextWithService(context.Background(), audit.NewService("test", audit.NewNoopRepository(), audit.NewNoopWebhookService()))
+			err := h.CheckPlanEntitlement(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: testAuthzOrgID},
+				connect.NewRequest(&frontierv1beta1.CreateOrganizationResourceRequest{}))
+			if tt.eligibilityErr == nil {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorIs(t, err, tt.eligibilityErr)
+		})
+	}
 }

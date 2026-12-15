@@ -2,10 +2,9 @@ package entitlement
 
 import (
 	"context"
+	"slices"
 
 	"github.com/raystack/frontier/billing/plan"
-
-	"slices"
 
 	"github.com/raystack/frontier/billing/product"
 	"github.com/raystack/frontier/billing/subscription"
@@ -93,7 +92,7 @@ func (s *Service) Check(ctx context.Context, customerID, featureID string) (bool
 }
 
 // CheckPlanEligibility checks if the customer is eligible for the plan
-func (s *Service) CheckPlanEligibility(ctx context.Context, customerID string) error {
+func (s *Service) CheckPlanEligibility(ctx context.Context, customerID, orgID string) error {
 	// get all subscriptions for the customer
 	subs, err := s.subscriptionService.List(ctx, subscription.Filter{
 		CustomerID: customerID,
@@ -114,12 +113,12 @@ func (s *Service) CheckPlanEligibility(ctx context.Context, customerID string) e
 
 		// check if the product has seat based limits
 		for _, prod := range planOb.Products {
-			if prod.Behavior == product.PerSeatBehavior {
-				count, err := s.organizationService.MemberCount(ctx, customerID)
+			if prod.Behavior == product.PerSeatBehavior && prod.Config.SeatLimit > 0 {
+				count, err := s.organizationService.MemberCount(ctx, orgID)
 				if err != nil {
 					return err
 				}
-				if prod.Config.SeatLimit > 0 && count > prod.Config.SeatLimit {
+				if count > prod.Config.SeatLimit {
 					return product.ErrPerSeatLimitReached
 				}
 			}

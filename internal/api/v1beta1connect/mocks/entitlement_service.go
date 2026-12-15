@@ -79,17 +79,17 @@ func (_c *EntitlementService_Check_Call) RunAndReturn(run func(context.Context, 
 	return _c
 }
 
-// CheckPlanEligibility provides a mock function with given fields: ctx, customerID
-func (_m *EntitlementService) CheckPlanEligibility(ctx context.Context, customerID string) error {
-	ret := _m.Called(ctx, customerID)
+// CheckPlanEligibility provides a mock function with given fields: ctx, customerID, orgID
+func (_m *EntitlementService) CheckPlanEligibility(ctx context.Context, customerID string, orgID string) error {
+	ret := _m.Called(ctx, customerID, orgID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CheckPlanEligibility")
 	}
 
 	var r0 error
-	if rf, ok := ret.Get(0).(func(context.Context, string) error); ok {
-		r0 = rf(ctx, customerID)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = rf(ctx, customerID, orgID)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -105,13 +105,14 @@ type EntitlementService_CheckPlanEligibility_Call struct {
 // CheckPlanEligibility is a helper method to define mock.On call
 //   - ctx context.Context
 //   - customerID string
-func (_e *EntitlementService_Expecter) CheckPlanEligibility(ctx interface{}, customerID interface{}) *EntitlementService_CheckPlanEligibility_Call {
-	return &EntitlementService_CheckPlanEligibility_Call{Call: _e.mock.On("CheckPlanEligibility", ctx, customerID)}
+//   - orgID string
+func (_e *EntitlementService_Expecter) CheckPlanEligibility(ctx interface{}, customerID interface{}, orgID interface{}) *EntitlementService_CheckPlanEligibility_Call {
+	return &EntitlementService_CheckPlanEligibility_Call{Call: _e.mock.On("CheckPlanEligibility", ctx, customerID, orgID)}
 }
 
-func (_c *EntitlementService_CheckPlanEligibility_Call) Run(run func(ctx context.Context, customerID string)) *EntitlementService_CheckPlanEligibility_Call {
+func (_c *EntitlementService_CheckPlanEligibility_Call) Run(run func(ctx context.Context, customerID string, orgID string)) *EntitlementService_CheckPlanEligibility_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(string))
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
 	})
 	return _c
 }
@@ -121,7 +122,7 @@ func (_c *EntitlementService_CheckPlanEligibility_Call) Return(_a0 error) *Entit
 	return _c
 }
 
-func (_c *EntitlementService_CheckPlanEligibility_Call) RunAndReturn(run func(context.Context, string) error) *EntitlementService_CheckPlanEligibility_Call {
+func (_c *EntitlementService_CheckPlanEligibility_Call) RunAndReturn(run func(context.Context, string, string) error) *EntitlementService_CheckPlanEligibility_Call {
 	_c.Call.Return(run)
 	return _c
 }

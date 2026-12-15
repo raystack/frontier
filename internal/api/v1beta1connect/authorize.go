@@ -171,7 +171,7 @@ func (h *ConnectHandler) CheckPlanEntitlement(ctx context.Context, obj relation.
 					"customer_id", customr.ID,
 					"org_id", orgID)
 			}
-			if err := h.entitlementService.CheckPlanEligibility(ctx, customr.ID); err != nil {
+			if err := h.entitlementService.CheckPlanEligibility(ctx, customr.ID, orgID); err != nil {
 				errorLogger.LogUnexpectedError(ctx, request, "CheckPlanEntitlement", err,
 					"customer_id", customr.ID,
 					"org_id", orgID)
