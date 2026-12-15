@@ -40,6 +40,8 @@ export const TokensDetailsSection = () => {
   }, [error]);
 
   const isLoading = isBillingAccountLoading || isTokensLoading;
+  const availableTokens =
+    BigInt(tokenBalance) - (billingAccountDetails?.creditMin ?? BigInt(0));
 
   return (
     <List>
@@ -49,12 +51,12 @@ export const TokensDetailsSection = () => {
           Available tokens
         </List.Label>
         <List.Value>
-          {isTokenBalanceLoading ? (
+          {isTokenBalanceLoading || isBillingAccountLoading ? (
             <Skeleton />
           ) : (
             <Flex gap={3}>
               <CoinColoredIcon />
-              <Text>{tokenBalance}</Text>
+              <Text>{availableTokens.toString()}</Text>
             </Flex>
           )}
         </List.Value>
