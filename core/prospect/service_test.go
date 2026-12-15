@@ -290,7 +290,7 @@ func TestService_CreatedEvent(t *testing.T) {
 		Metadata: metadata.Metadata{"referrer": "blog", "tags": []any{"a", "b"}},
 	}
 
-	t.Run("a saved prospect writes app.prospect.created", func(t *testing.T) {
+	t.Run("a prospect with a user writes app.user.prospect.created", func(t *testing.T) {
 		ctx, store := contextWithAuditLogStore()
 		repository := mockService(t)
 		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(saved, nil).Once()
@@ -312,7 +312,7 @@ func TestService_CreatedEvent(t *testing.T) {
 		}
 		require.Len(t, store.logs, 1)
 		got := store.logs[0]
-		assert.Equal(t, audit.ProspectCreatedEvent.String(), got.Action)
+		assert.Equal(t, audit.UserProspectCreatedEvent.String(), got.Action)
 		assert.Equal(t, saved.OrgID, got.OrgID)
 		assert.Equal(t, audit.Target{ID: saved.ID, Type: "prospect", Name: saved.Email}, got.Target)
 		assert.Equal(t, wantMetadata, got.Metadata)
@@ -323,13 +323,34 @@ func TestService_CreatedEvent(t *testing.T) {
 		for key, value := range wantMetadata {
 			wantSentMetadata[key] = value
 		}
-		assert.Equal(t, audit.ProspectCreatedEvent.String(), sent.Action)
+		assert.Equal(t, audit.UserProspectCreatedEvent.String(), sent.Action)
 		assert.Equal(t, saved.OrgID, sent.Data["org_id"])
 		assert.Equal(t, map[string]any{"id": saved.ID, "type": "prospect", "name": saved.Email}, sent.Data["target"])
 		assert.Equal(t, wantSentMetadata, sent.Data["metadata"])
 	})
 
-	t.Run("a prospect with no user or org is sent with an empty user_id and org_id", func(t *testing.T) {
+	t.Run("a prospect with a user and no org writes app.user.prospect.created, with an empty org_id", func(t *testing.T) {
+		noOrg := saved
+		noOrg.OrgID = ""
+		ctx, store := contextWithAuditLogStore()
+		repository := mockService(t)
+		repository.EXPECT().Create(ctx, mock.Anything, time.Duration(0)).Return(noOrg, nil).Once()
+
+		_, err := prospect.NewService(repository, prospect.Config{}).Create(ctx, noOrg)
+		require.NoError(t, err)
+
+		require.Len(t, store.logs, 1)
+		assert.Equal(t, audit.UserProspectCreatedEvent.String(), store.logs[0].Action)
+		assert.Equal(t, "", store.logs[0].OrgID)
+		require.Len(t, store.events, 1)
+		assert.Equal(t, audit.UserProspectCreatedEvent.String(), store.events[0].Action)
+		sentMetadata, ok := store.events[0].Data["metadata"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, noOrg.UserID, sentMetadata["user_id"])
+		assert.Equal(t, "", sentMetadata["org_id"])
+	})
+
+	t.Run("a prospect with no user writes app.prospect.created, with an empty user_id and org_id", func(t *testing.T) {
 		guest := saved
 		guest.UserID, guest.OrgID = "", ""
 		ctx, store := contextWithAuditLogStore()
@@ -340,8 +361,10 @@ func TestService_CreatedEvent(t *testing.T) {
 		require.NoError(t, err)
 
 		require.Len(t, store.logs, 1)
+		assert.Equal(t, audit.ProspectCreatedEvent.String(), store.logs[0].Action)
 		assert.Equal(t, "", store.logs[0].OrgID)
 		require.Len(t, store.events, 1)
+		assert.Equal(t, audit.ProspectCreatedEvent.String(), store.events[0].Action)
 		sentMetadata, ok := store.events[0].Data["metadata"].(map[string]any)
 		require.True(t, ok)
 		assert.Equal(t, "", sentMetadata["user_id"])

@@ -60,9 +60,13 @@ func (s *Service) create(ctx context.Context, prospect Prospect, window time.Dur
 }
 
 func logCreated(ctx context.Context, prospect Prospect) {
+	event := audit.ProspectCreatedEvent
+	if prospect.UserID != "" {
+		event = audit.UserProspectCreatedEvent
+	}
 	target := audit.Target{ID: prospect.ID, Type: auditTargetType, Name: prospect.Email}
-	if err := audit.GetAuditor(context.WithoutCancel(ctx), prospect.OrgID).LogWithAttrs(audit.ProspectCreatedEvent, target, eventAttrs(prospect)); err != nil {
-		slog.WarnContext(ctx, "failed to write audit log", "error", err, "event", audit.ProspectCreatedEvent, "prospect_id", prospect.ID)
+	if err := audit.GetAuditor(context.WithoutCancel(ctx), prospect.OrgID).LogWithAttrs(event, target, eventAttrs(prospect)); err != nil {
+		slog.WarnContext(ctx, "failed to write audit log", "error", err, "event", event, "prospect_id", prospect.ID)
 	}
 }
 
