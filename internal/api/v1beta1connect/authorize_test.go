@@ -2,10 +2,12 @@ package v1beta1connect
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/raystack/frontier/billing/customer"
+	"github.com/raystack/frontier/billing/entitlement"
 	"github.com/raystack/frontier/billing/product"
 	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/authenticate"
@@ -488,12 +490,25 @@ func TestCheckPlanEntitlement(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	errEligibility := fmt.Errorf("subscription lookup failed")
 	seatLimitTests := []struct {
 		name           string
 		eligibilityErr error
+		wantErr        error
 	}{
-		{name: "org within its seat limit passes", eligibilityErr: nil},
-		{name: "org over its seat limit is refused", eligibilityErr: product.ErrPerSeatLimitReached},
+		{
+			name: "org within its seat limit passes",
+		},
+		{
+			name:           "org over its seat limit gets FailedPrecondition",
+			eligibilityErr: product.ErrPerSeatLimitReached,
+			wantErr:        connect.NewError(connect.CodeFailedPrecondition, ErrPerSeatLimitReached),
+		},
+		{
+			name:           "any other eligibility error is not reported as a seat limit",
+			eligibilityErr: errEligibility,
+			wantErr:        fmt.Errorf("%s: %w", entitlement.ErrPlanEntitlementFailed, errEligibility),
+		},
 	}
 	for _, tt := range seatLimitTests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -510,11 +525,7 @@ func TestCheckPlanEntitlement(t *testing.T) {
 			ctx := audit.SetContextWithService(context.Background(), audit.NewService("test", audit.NewNoopRepository(), audit.NewNoopWebhookService()))
 			err := h.CheckPlanEntitlement(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: testAuthzOrgID},
 				connect.NewRequest(&frontierv1beta1.CreateOrganizationResourceRequest{}))
-			if tt.eligibilityErr == nil {
-				assert.NoError(t, err)
-				return
-			}
-			assert.ErrorIs(t, err, tt.eligibilityErr)
+			assert.Equal(t, tt.wantErr, err)
 		})
 	}
 }
