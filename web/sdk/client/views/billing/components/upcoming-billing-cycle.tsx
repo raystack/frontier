@@ -181,7 +181,8 @@ export function UpcomingBillingCycle({
         onSwitchCycle
       });
       cycleSwitch =
-        customCycleSwitch !== undefined ? (
+        customCycleSwitch !== undefined &&
+        typeof customCycleSwitch !== 'boolean' ? (
           customCycleSwitch
         ) : (
           <Button
@@ -263,7 +264,8 @@ export function UpcomingBillingCycle({
         <InfoCircledIcon />
         <Text size="small">{planInfo.message}</Text>
       </Flex>
-      {customPlanAction !== undefined ? (
+      {customPlanAction !== undefined &&
+      typeof customPlanAction !== 'boolean' ? (
         customPlanAction
       ) : (
         <Button
