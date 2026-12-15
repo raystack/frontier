@@ -135,13 +135,7 @@ var authorizationSkipEndpoints = map[string]bool{
 
 	"/raystack.frontier.v1beta1.FrontierService/BillingWebhookCallback": true,
 
-	// TODO(kushsharma): for now we are allowing all requests to billing
-	// entitlement checks. Ideally we should only allow requests for
-	// features that are enabled for the user. One flaw with this is anyone
-	// can potentially check if a feature is enabled for an org by making a
-	// request to this endpoint.
-	"/raystack.frontier.v1beta1.FrontierService/CheckFeatureEntitlement": true,
-	"/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic":    true,
+	"/raystack.frontier.v1beta1.FrontierService/CreateProspectPublic": true,
 
 	"/raystack.frontier.v1beta1.FrontierService/ListSessions":    true,
 	"/raystack.frontier.v1beta1.FrontierService/PingUserSession": true,
@@ -984,6 +978,10 @@ var authorizationValidationMap = map[string]func(ctx context.Context, handler *v
 		pbreq := req.(*connect.Request[frontierv1beta1.CheckCreditEntitlementRequest])
 		return handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: pbreq.Msg.GetOrgId()}, schema.GetPermission, req)
 	},
+	"/raystack.frontier.v1beta1.FrontierService/CheckFeatureEntitlement": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
+		pbreq := req.(*connect.Request[frontierv1beta1.CheckFeatureEntitlementRequest])
+		return authorizeOrgMemberOrPlatformCaller(ctx, handler, pbreq.Msg.GetOrgId(), req)
+	},
 	"/raystack.frontier.v1beta1.FrontierService/UpdateBillingAccount": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
 		pbreq := req.(*connect.Request[frontierv1beta1.UpdateBillingAccountRequest])
 		orgID, err := getOrgForBillingAccount(ctx, handler, pbreq.Msg.GetId())
@@ -1361,6 +1359,25 @@ func ensureResourceBelongToOrg(ctx context.Context, handler *v1beta1connect.Conn
 		return nil, ErrDeniedInvalidArgs
 	}
 	return res, nil
+}
+
+func authorizeOrgMemberOrPlatformCaller(ctx context.Context, handler *v1beta1connect.ConnectHandler, orgID string, req connect.AnyRequest) error {
+	orgMemberErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: orgID}, schema.GetPermission, req)
+	if orgMemberErr == nil {
+		return nil
+	}
+	platformCallerErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.PlatformNamespace, ID: schema.PlatformID}, schema.PlatformCheckPermission, req)
+	if platformCallerErr == nil {
+		return nil
+	}
+	if memberFailedOnlyBecauseOrgIsDisabled(orgMemberErr) {
+		return orgMemberErr
+	}
+	return platformCallerErr
+}
+
+func memberFailedOnlyBecauseOrgIsDisabled(orgMemberErr error) bool {
+	return errors.Is(orgMemberErr, v1beta1connect.ErrOrgDisabled)
 }
 
 func getOrgForBillingAccount(ctx context.Context, handler *v1beta1connect.ConnectHandler, billingID string) (string, error) {

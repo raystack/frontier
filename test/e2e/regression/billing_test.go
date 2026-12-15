@@ -24,6 +24,7 @@ import (
 	"github.com/raystack/frontier/core/authenticate"
 	testusers "github.com/raystack/frontier/core/authenticate/test_users"
 	"github.com/raystack/frontier/core/deleter"
+	"github.com/raystack/frontier/internal/bootstrap/schema"
 	"github.com/raystack/frontier/internal/store/postgres"
 	"github.com/raystack/frontier/pkg/db"
 	"github.com/raystack/frontier/pkg/server"
@@ -1554,6 +1555,104 @@ func (s *BillingRegressionTestSuite) TestCheckFeatureEntitlementAPI() {
 		s.Assert().NoError(err)
 		s.Assert().True(status.Msg.GetStatus())
 	})
+	s.Run("3. should let a member of the org check the org", func() {
+		_, ctxMember := s.createServiceUserContext(ctxOrgAdminAuth, createOrgResp.Msg.GetOrganization().GetId())
+
+		status, err := s.testBench.Client.CheckFeatureEntitlement(ctxMember, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
+			OrgId:   createOrgResp.Msg.GetOrganization().GetId(),
+			Feature: "test-feature-entitlement-1",
+		}))
+		s.Require().NoError(err)
+		s.Assert().True(status.Msg.GetStatus())
+	})
+	s.Run("4. should let a caller with platform check permission check any org", func() {
+		otherOrgResp, err := s.testBench.Client.CreateOrganization(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+			Body: &frontierv1beta1.OrganizationRequestBody{
+				Name: "org-entitlement-platform",
+			},
+		}))
+		s.Require().NoError(err)
+
+		serviceUserID, ctxPlatform := s.createServiceUserContext(ctxOrgAdminAuth, otherOrgResp.Msg.GetOrganization().GetId())
+
+		_, err = s.testBench.AdminClient.AddPlatformUser(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.AddPlatformUserRequest{
+			ServiceuserId: serviceUserID,
+			Relation:      schema.MemberRelationName,
+		}))
+		s.Require().NoError(err)
+
+		status, err := s.testBench.Client.CheckFeatureEntitlement(ctxPlatform, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
+			OrgId:   createOrgResp.Msg.GetOrganization().GetId(),
+			Feature: "test-feature-entitlement-1",
+		}))
+		s.Require().NoError(err)
+		s.Assert().True(status.Msg.GetStatus())
+	})
+	s.Run("5. should deny a caller outside the org without platform check permission", func() {
+		otherOrgResp, err := s.testBench.Client.CreateOrganization(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+			Body: &frontierv1beta1.OrganizationRequestBody{
+				Name: "org-entitlement-outsider",
+			},
+		}))
+		s.Require().NoError(err)
+		_, ctxOutsider := s.createServiceUserContext(ctxOrgAdminAuth, otherOrgResp.Msg.GetOrganization().GetId())
+
+		orgIDs := []struct {
+			name  string
+			orgID string
+		}{
+			{name: "another org", orgID: createOrgResp.Msg.GetOrganization().GetId()},
+			{name: "empty org id", orgID: ""},
+			{name: "unknown org uuid", orgID: uuid.New().String()},
+			{name: "unknown org name", orgID: "org-entitlement-does-not-exist"},
+		}
+		for _, tc := range orgIDs {
+			s.Run(tc.name, func() {
+				_, err := s.testBench.Client.CheckFeatureEntitlement(ctxOutsider, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
+					OrgId:   tc.orgID,
+					Feature: "test-feature-entitlement-1",
+				}))
+				s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(err))
+			})
+		}
+	})
+	s.Run("6. should tell a member of a disabled org that the org is disabled", func() {
+		memberCookie, err := testbench.AuthenticateUser(context.Background(), s.testBench.Client, "entitlement-member@raystack.org")
+		s.Require().NoError(err)
+		ctxMember := testbench.ContextWithAuth(context.Background(), memberCookie)
+
+		disabledOrgResp, err := s.testBench.Client.CreateOrganization(ctxMember, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+			Body: &frontierv1beta1.OrganizationRequestBody{
+				Name: "org-entitlement-disabled",
+			},
+		}))
+		s.Require().NoError(err)
+		disabledOrgID := disabledOrgResp.Msg.GetOrganization().GetId()
+
+		_, err = s.testBench.Client.DisableOrganization(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.DisableOrganizationRequest{Id: disabledOrgID}))
+		s.Require().NoError(err)
+
+		_, err = s.testBench.Client.CheckFeatureEntitlement(ctxMember, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
+			OrgId:   disabledOrgID,
+			Feature: "test-feature-entitlement-1",
+		}))
+		s.Assert().Equal(connect.CodeFailedPrecondition, connect.CodeOf(err))
+	})
+}
+
+func (s *BillingRegressionTestSuite) createServiceUserContext(ctx context.Context, orgID string) (string, context.Context) {
+	createServiceUserResp, err := s.testBench.Client.CreateServiceUser(ctx, connect.NewRequest(&frontierv1beta1.CreateServiceUserRequest{
+		OrgId: orgID,
+	}))
+	s.Require().NoError(err)
+
+	createCredentialResp, err := s.testBench.Client.CreateServiceUserCredential(ctx, connect.NewRequest(&frontierv1beta1.CreateServiceUserCredentialRequest{
+		Id:    createServiceUserResp.Msg.GetServiceuser().GetId(),
+		OrgId: orgID,
+	}))
+	s.Require().NoError(err)
+
+	return createServiceUserResp.Msg.GetServiceuser().GetId(), getSVUCtx(createCredentialResp.Msg.GetSecret())
 }
 
 func (s *BillingRegressionTestSuite) TestBillingWebhookCallbackAPI() {
