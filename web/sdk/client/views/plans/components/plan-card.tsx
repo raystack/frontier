@@ -13,6 +13,7 @@ import { useFrontier } from '~/client/contexts/FrontierContext';
 import { usePlans } from '../hooks/use-plans';
 import { hasTrial } from '../helpers';
 import { PlanChangeAction, getPlanChangeAction } from '~/client/utils';
+import { isSlotDefault } from '~/client/utils/slot';
 import {
   DEFAULT_DATE_SHORT_FORMAT,
   SUBSCRIPTION_STATES
@@ -187,7 +188,7 @@ export function PlanCard({
     onIntervalChange,
     onChangePlan: onPlanActionClick
   });
-  if (customCard !== undefined && typeof customCard !== 'boolean') {
+  if (!isSlotDefault(customCard)) {
     return (
       <Flex direction="column" className={styles.customCard}>
         {customCard}

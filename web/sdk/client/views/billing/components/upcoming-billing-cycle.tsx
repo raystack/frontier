@@ -26,6 +26,7 @@ import {
   makePlanSlug
 } from '../../../utils';
 import { NEGATIVE_BALANCE_TOOLTIP_MESSAGE } from '../../../utils/constants';
+import { isSlotDefault } from '../../../utils/slot';
 import { timestampToDayjs } from '../../../../utils/timestamp';
 import type { Slot } from '../../../../shared/types';
 import styles from '../billing-view.module.css';
@@ -180,21 +181,19 @@ export function UpcomingBillingCycle({
         switchablePlan,
         onSwitchCycle
       });
-      cycleSwitch =
-        customCycleSwitch !== undefined &&
-        typeof customCycleSwitch !== 'boolean' ? (
-          customCycleSwitch
-        ) : (
-          <Button
-            variant="text"
-            color="accent"
-            size="small"
-            onClick={onSwitchCycle}
-            data-test-id="frontier-sdk-plan-switch-btn"
-          >
-            Switch to {getPlanIntervalName(switchablePlan).toLowerCase()}
-          </Button>
-        );
+      cycleSwitch = isSlotDefault(customCycleSwitch) ? (
+        <Button
+          variant="text"
+          color="accent"
+          size="small"
+          onClick={onSwitchCycle}
+          data-test-id="frontier-sdk-plan-switch-btn"
+        >
+          Switch to {getPlanIntervalName(switchablePlan).toLowerCase()}
+        </Button>
+      ) : (
+        customCycleSwitch
+      );
     }
 
     return (
@@ -264,10 +263,7 @@ export function UpcomingBillingCycle({
         <InfoCircledIcon />
         <Text size="small">{planInfo.message}</Text>
       </Flex>
-      {customPlanAction !== undefined &&
-      typeof customPlanAction !== 'boolean' ? (
-        customPlanAction
-      ) : (
+      {isSlotDefault(customPlanAction) ? (
         <Button
           variant="outline"
           color="neutral"
@@ -277,6 +273,8 @@ export function UpcomingBillingCycle({
         >
           {planInfo.action.label}
         </Button>
+      ) : (
+        customPlanAction
       )}
     </Flex>
   );
