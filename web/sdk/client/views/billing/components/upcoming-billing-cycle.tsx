@@ -52,7 +52,7 @@ export interface UpcomingBillingCycleProps {
   planActionButton?: Slot<{
     kind: 'upgrade' | 'subscribe';
     plan?: Plan;
-    isAllowed: boolean;
+    allowAction: boolean;
   }>;
   cycleSwitchButton?: Slot<{
     plan: Plan;
@@ -249,7 +249,7 @@ export function UpcomingBillingCycle({
   const customPlanAction = planActionButton?.({
     kind: planInfo.kind,
     plan: currentPlan,
-    isAllowed
+    allowAction: isAllowed
   });
 
   return (
