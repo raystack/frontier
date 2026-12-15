@@ -980,18 +980,7 @@ var authorizationValidationMap = map[string]func(ctx context.Context, handler *v
 	},
 	"/raystack.frontier.v1beta1.FrontierService/CheckFeatureEntitlement": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
 		pbreq := req.(*connect.Request[frontierv1beta1.CheckFeatureEntitlementRequest])
-		orgErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: pbreq.Msg.GetOrgId()}, schema.GetPermission, req)
-		if orgErr == nil {
-			return nil
-		}
-		platformErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.PlatformNamespace, ID: schema.PlatformID}, schema.PlatformCheckPermission, req)
-		if platformErr == nil {
-			return nil
-		}
-		if connect.CodeOf(orgErr) == connect.CodeFailedPrecondition {
-			return orgErr
-		}
-		return platformErr
+		return authorizeOrgMemberOrPlatformCaller(ctx, handler, pbreq.Msg.GetOrgId(), req)
 	},
 	"/raystack.frontier.v1beta1.FrontierService/UpdateBillingAccount": func(ctx context.Context, handler *v1beta1connect.ConnectHandler, req connect.AnyRequest) error {
 		pbreq := req.(*connect.Request[frontierv1beta1.UpdateBillingAccountRequest])
@@ -1370,6 +1359,25 @@ func ensureResourceBelongToOrg(ctx context.Context, handler *v1beta1connect.Conn
 		return nil, ErrDeniedInvalidArgs
 	}
 	return res, nil
+}
+
+func authorizeOrgMemberOrPlatformCaller(ctx context.Context, handler *v1beta1connect.ConnectHandler, orgID string, req connect.AnyRequest) error {
+	orgMemberErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: orgID}, schema.GetPermission, req)
+	if orgMemberErr == nil {
+		return nil
+	}
+	platformCallerErr := handler.IsAuthorized(ctx, relation.Object{Namespace: schema.PlatformNamespace, ID: schema.PlatformID}, schema.PlatformCheckPermission, req)
+	if platformCallerErr == nil {
+		return nil
+	}
+	if memberFailedOnlyBecauseOrgIsDisabled(orgMemberErr) {
+		return orgMemberErr
+	}
+	return platformCallerErr
+}
+
+func memberFailedOnlyBecauseOrgIsDisabled(orgMemberErr error) bool {
+	return errors.Is(orgMemberErr, v1beta1connect.ErrOrgDisabled)
 }
 
 func getOrgForBillingAccount(ctx context.Context, handler *v1beta1connect.ConnectHandler, billingID string) (string, error) {
