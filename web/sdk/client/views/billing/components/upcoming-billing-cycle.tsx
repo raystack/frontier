@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useFrontier } from '../../../contexts/FrontierContext';
 import {
   GetUpcomingInvoiceRequestSchema,
@@ -26,7 +26,9 @@ import {
   makePlanSlug
 } from '../../../utils';
 import { NEGATIVE_BALANCE_TOOLTIP_MESSAGE } from '../../../utils/constants';
+import { isSlotDefault } from '../../../utils/slot';
 import { timestampToDayjs } from '../../../../utils/timestamp';
+import type { Slot } from '../../../../shared/types';
 import styles from '../billing-view.module.css';
 
 function getSwitchablePlan(plans: Plan[], currentPlan: Plan) {
@@ -42,18 +44,30 @@ function getSwitchablePlan(plans: Plan[], currentPlan: Plan) {
   return similarPlans.length ? similarPlans[0] : null;
 }
 
-interface UpcomingBillingCycleProps {
+export interface UpcomingBillingCycleProps {
   isAllowed: boolean;
   isPermissionLoading: boolean;
   onCycleSwitchClick?: (planId: string) => void;
   onNavigateToPlans?: () => void;
+  planActionButton?: Slot<{
+    kind: 'upgrade' | 'subscribe';
+    plan?: Plan;
+    allowAction: boolean;
+  }>;
+  cycleSwitchButton?: Slot<{
+    plan: Plan;
+    switchablePlan: Plan;
+    onSwitchCycle: () => void;
+  }>;
 }
 
 export function UpcomingBillingCycle({
   isAllowed,
   isPermissionLoading,
   onCycleSwitchClick,
-  onNavigateToPlans
+  onNavigateToPlans,
+  planActionButton,
+  cycleSwitchButton
 }: UpcomingBillingCycleProps) {
   const {
     billingAccount,
@@ -114,17 +128,18 @@ export function UpcomingBillingCycle({
     return { plan: null, switchablePlan: null };
   }, [activeSubscription?.planId, allPlans]);
 
-  const planName = activeSubscription
-    ? getPlanNameWithInterval(plan ?? undefined)
-    : getPlanNameWithInterval(basePlan);
+  const currentPlan = activeSubscription ? plan ?? undefined : basePlan;
+  const planName = getPlanNameWithInterval(currentPlan);
 
   const planInfo =
     activeSubscription || basePlan
       ? {
+        kind: 'upgrade' as const,
         message: `You are subscribed to ${planName}.`,
         action: { label: 'Upgrade' }
       }
       : {
+        kind: 'subscribe' as const,
         message: 'You are not subscribed to any plan',
         action: { label: 'Subscribe' }
       };
@@ -158,9 +173,28 @@ export function UpcomingBillingCycle({
   if (isLoading) return <Skeleton height={49} />;
 
   if (dueDate && !isUserOnlyTrialing) {
-    const switchableIntervalName = switchablePlan
-      ? getPlanIntervalName(switchablePlan).toLowerCase()
-      : '';
+    let cycleSwitch: ReactNode = null;
+    if (plan && switchablePlan && isAllowed && !alreadyPhased) {
+      const onSwitchCycle = () => onCycleSwitchClick?.(switchablePlan.id || '');
+      const customCycleSwitch = cycleSwitchButton?.({
+        plan,
+        switchablePlan,
+        onSwitchCycle
+      });
+      cycleSwitch = isSlotDefault(customCycleSwitch) ? (
+        <Button
+          variant="text"
+          color="accent"
+          size="small"
+          onClick={onSwitchCycle}
+          data-test-id="frontier-sdk-plan-switch-btn"
+        >
+          Switch to {getPlanIntervalName(switchablePlan).toLowerCase()}
+        </Button>
+      ) : (
+        customCycleSwitch
+      );
+    }
 
     return (
       <Flex
@@ -174,17 +208,7 @@ export function UpcomingBillingCycle({
             <Text size="small" weight="medium">Plan:</Text>
             {' '}{planName}
           </Text>
-          {switchablePlan && isAllowed && !alreadyPhased ? (
-            <Button
-              variant="text"
-              color="accent"
-              size="small"
-              onClick={() => onCycleSwitchClick?.(switchablePlan.id || '')}
-              data-test-id="frontier-sdk-plan-switch-btn"
-            >
-              Switch to {switchableIntervalName}
-            </Button>
-          ) : null}
+          {cycleSwitch}
         </Flex>
         <Flex gap={5} align="center">
           <Text size="small">
@@ -222,6 +246,12 @@ export function UpcomingBillingCycle({
     );
   }
 
+  const customPlanAction = planActionButton?.({
+    kind: planInfo.kind,
+    plan: currentPlan,
+    allowAction: isAllowed
+  });
+
   return (
     <Flex
       className={styles.currentPlanInfoBox}
@@ -233,15 +263,19 @@ export function UpcomingBillingCycle({
         <InfoCircledIcon />
         <Text size="small">{planInfo.message}</Text>
       </Flex>
-      <Button
-        variant="outline"
-        color="neutral"
-        size="small"
-        onClick={() => onNavigateToPlans?.()}
-        data-test-id="frontier-sdk-upcoming-billing-cycle-action-button"
-      >
-        {planInfo.action.label}
-      </Button>
+      {isSlotDefault(customPlanAction) ? (
+        <Button
+          variant="outline"
+          color="neutral"
+          size="small"
+          onClick={() => onNavigateToPlans?.()}
+          data-test-id="frontier-sdk-upcoming-billing-cycle-action-button"
+        >
+          {planInfo.action.label}
+        </Button>
+      ) : (
+        customPlanAction
+      )}
     </Flex>
   );
 }

@@ -17,7 +17,10 @@ import { PaymentMethodCard } from './components/payment-method-card';
 import { BillingDetailsCard } from './components/billing-details-card';
 import { PaymentIssue } from './components/payment-issue';
 import { UpcomingPlanChangeBanner } from './components/upcoming-plan-change-banner';
-import { UpcomingBillingCycle } from './components/upcoming-billing-cycle';
+import {
+  UpcomingBillingCycle,
+  type UpcomingBillingCycleProps
+} from './components/upcoming-billing-cycle';
 import { Invoices } from './components/invoices';
 import {
   ConfirmCycleSwitchDialog,
@@ -31,9 +34,13 @@ const cycleSwitchDialogHandle =
 
 export interface BillingViewProps {
   onNavigateToPlans?: () => void;
+  slots?: {
+    planActionButton?: UpcomingBillingCycleProps['planActionButton'];
+    cycleSwitchButton?: UpcomingBillingCycleProps['cycleSwitchButton'];
+  };
 }
 
-export function BillingView({ onNavigateToPlans }: BillingViewProps) {
+export function BillingView({ onNavigateToPlans, slots }: BillingViewProps) {
   const {
     billingAccount,
     isBillingAccountLoading,
@@ -173,6 +180,8 @@ export function BillingView({ onNavigateToPlans }: BillingViewProps) {
               isPermissionLoading={isPermissionsLoading}
               onCycleSwitchClick={handleCycleSwitchClick}
               onNavigateToPlans={onNavigateToPlans}
+              planActionButton={slots?.planActionButton}
+              cycleSwitchButton={slots?.cycleSwitchButton}
             />
 
             <Invoices />

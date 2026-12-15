@@ -28,6 +28,7 @@ export { MembersView } from './views/members';
 export { SecurityView } from './views/security';
 export { ProjectsView, ProjectDetailsView } from './views/projects';
 export { BillingView } from './views/billing';
+export type { BillingViewProps } from './views/billing';
 export { TokensView } from './views/tokens';
 export { TeamsView, TeamDetailsView } from './views/teams';
 export {
@@ -35,6 +36,7 @@ export {
   ServiceAccountDetailsView
 } from './views/service-accounts';
 export { PlansView } from './views/plans';
+export type { PlansViewProps } from './views/plans';
 export { PatsView, PATDetailsView } from './views/pat';
 export { CreateOrganizationView } from './views/create-organization';
 
@@ -54,7 +56,8 @@ export type {
   FrontierClientCustomizationOptions,
   FrontierProviderSlots,
   DeleteBlocker,
-  DeleteBlockedContext
+  DeleteBlockedContext,
+  Slot
 } from '../shared/types';
 
 export { PREFERENCE_OPTIONS } from './utils/constants';

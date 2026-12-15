@@ -34,12 +34,13 @@ const confirmPlanChangeHandle =
   Dialog.createHandle<ConfirmPlanChangePayload>();
 
 export interface PlansViewProps {
+  description?: string;
   slots?: {
     planCard?: PlanCardProps['planCard'];
   };
 }
 
-export function PlansView({ slots }: PlansViewProps = {}) {
+export function PlansView({ description, slots }: PlansViewProps = {}) {
   const {
     config,
     activeSubscription,
@@ -119,14 +120,17 @@ export function PlansView({ slots }: PlansViewProps = {}) {
 
   const billingSupportEmail = config.billing?.supportEmail;
 
-  const description = billingSupportEmail
+  const defaultDescription = billingSupportEmail
     ? `View and manage your subscription plan. For more details, contact ${billingSupportEmail}`
     : 'View and manage your subscription plan.';
 
   if (isLoading) {
     return (
       <ViewContainer>
-        <ViewHeader title="Plans" description="View and manage your subscription plan." />
+        <ViewHeader
+          title="Plans"
+          description={description ?? 'View and manage your subscription plan.'}
+        />
         <Flex direction="column" gap={4}>
           <Skeleton height="200px" />
           <Skeleton height="400px" />
@@ -151,7 +155,7 @@ export function PlansView({ slots }: PlansViewProps = {}) {
 
   return (
     <ViewContainer>
-      <ViewHeader title="Plans" description={description} />
+      <ViewHeader title="Plans" description={description ?? defaultDescription} />
       <UpcomingPlanChangeBanner
         isLoading={isLoading}
         subscription={activeSubscription}
