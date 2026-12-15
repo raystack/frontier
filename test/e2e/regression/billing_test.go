@@ -1597,11 +1597,24 @@ func (s *BillingRegressionTestSuite) TestCheckFeatureEntitlementAPI() {
 		s.Require().NoError(err)
 		_, ctxOutsider := s.createServiceUserContext(ctxOrgAdminAuth, otherOrgResp.Msg.GetOrganization().GetId())
 
-		_, err = s.testBench.Client.CheckFeatureEntitlement(ctxOutsider, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
-			OrgId:   createOrgResp.Msg.GetOrganization().GetId(),
-			Feature: "test-feature-entitlement-1",
-		}))
-		s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(err))
+		orgIDs := []struct {
+			name  string
+			orgID string
+		}{
+			{name: "another org", orgID: createOrgResp.Msg.GetOrganization().GetId()},
+			{name: "empty org id", orgID: ""},
+			{name: "unknown org uuid", orgID: uuid.New().String()},
+			{name: "unknown org name", orgID: "org-entitlement-does-not-exist"},
+		}
+		for _, tc := range orgIDs {
+			s.Run(tc.name, func() {
+				_, err := s.testBench.Client.CheckFeatureEntitlement(ctxOutsider, connect.NewRequest(&frontierv1beta1.CheckFeatureEntitlementRequest{
+					OrgId:   tc.orgID,
+					Feature: "test-feature-entitlement-1",
+				}))
+				s.Assert().Equal(connect.CodePermissionDenied, connect.CodeOf(err))
+			})
+		}
 	})
 	s.Run("6. should tell a member of a disabled org that the org is disabled", func() {
 		memberCookie, err := testbench.AuthenticateUser(context.Background(), s.testBench.Client, "entitlement-member@raystack.org")
