@@ -1,6 +1,8 @@
 package str
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
@@ -40,6 +42,7 @@ func GenerateSlug(name string) string {
 // in case user email begins with a digit, 20230123@acme.org the returned user slug is `u2023123_acme_org`,
 // otherwise removes all the non-alpha numeric characters from the provided email and returns an _ separated slug.
 // For eg: "$john-doe@acme.org" returns "johndoe_acme_org".
+// If the part before the @ has no alphanumeric characters, a hash of it is used instead.
 // This is used in invitation service to create relations between user email and invitation.
 func GenerateUserSlug(email string) string {
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -54,6 +57,11 @@ func GenerateUserSlug(email string) string {
 	// remove all the non-alphanumeric characters from local part
 	regex := "[^a-zA-Z0-9]+"
 	localPart := regexp.MustCompile(regex).ReplaceAllString(email[:i], "")
+	if localPart == "" {
+		// nothing is left of e.g. "_" or "用户", use a hash so that the slug stays unique to the email
+		hash := sha256.Sum256([]byte(email[:i]))
+		localPart = "u" + hex.EncodeToString(hash[:8])
+	}
 	if unicode.IsDigit(rune(localPart[0])) {
 		localPart = fmt.Sprintf("u%s", localPart)
 	}
