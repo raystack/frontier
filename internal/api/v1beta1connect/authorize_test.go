@@ -2,10 +2,13 @@ package v1beta1connect
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/raystack/frontier/billing/customer"
+	"github.com/raystack/frontier/billing/product"
+	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/authenticate"
 	"github.com/raystack/frontier/core/group"
 	"github.com/raystack/frontier/core/invitation"
@@ -35,6 +38,7 @@ var (
 	testAuthzSvUserID  = "55555555-5555-5555-5555-555555555555"
 	testAuthzResID     = "66666666-6666-6666-6666-666666666666"
 	testAuthzPATID     = "77777777-7777-7777-7777-777777777777"
+	testAuthzBillingID = "88888888-8888-8888-8888-888888888888"
 )
 
 type authorizeMocks struct {
@@ -484,4 +488,51 @@ func TestCheckPlanEntitlement(t *testing.T) {
 			connect.NewRequest(&frontierv1beta1.CreateOrganizationResourceRequest{}))
 		assert.NoError(t, err)
 	})
+
+	errEligibility := fmt.Errorf("subscription lookup failed")
+	seatLimitTests := []struct {
+		name           string
+		eligibilityErr error
+		wantErrIs      error
+		wantCode       connect.Code
+	}{
+		{
+			name: "org within its seat limit passes",
+		},
+		{
+			name:           "org over its seat limit gets FailedPrecondition",
+			eligibilityErr: product.ErrPerSeatLimitReached,
+			wantErrIs:      ErrPerSeatLimitReached,
+			wantCode:       connect.CodeFailedPrecondition,
+		},
+		{
+			name:           "any other eligibility error is not reported as a seat limit",
+			eligibilityErr: errEligibility,
+			wantErrIs:      errEligibility,
+			wantCode:       connect.CodeUnknown,
+		},
+	}
+	for _, tt := range seatLimitTests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, m := newAuthorizeHandler(t)
+			customerSvc := mocks.NewCustomerService(t)
+			entitlementSvc := mocks.NewEntitlementService(t)
+			h.customerService = customerSvc
+			h.entitlementService = entitlementSvc
+			m.orgSvc.EXPECT().GetRaw(mock.Anything, testAuthzOrgID).Return(organization.Organization{ID: testAuthzOrgID}, nil)
+			customerSvc.EXPECT().List(mock.Anything, customer.Filter{OrgID: testAuthzOrgID}).
+				Return([]customer.Customer{{ID: testAuthzBillingID, OrgID: testAuthzOrgID}}, nil)
+			entitlementSvc.EXPECT().CheckPlanEligibility(mock.Anything, testAuthzBillingID, testAuthzOrgID).Return(tt.eligibilityErr)
+
+			ctx := audit.SetContextWithService(context.Background(), audit.NewService("test", audit.NewNoopRepository(), audit.NewNoopWebhookService()))
+			err := h.CheckPlanEntitlement(ctx, relation.Object{Namespace: schema.OrganizationNamespace, ID: testAuthzOrgID},
+				connect.NewRequest(&frontierv1beta1.CreateOrganizationResourceRequest{}))
+			if tt.wantErrIs == nil {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorIs(t, err, tt.wantErrIs)
+			assert.Equal(t, tt.wantCode, connect.CodeOf(err))
+		})
+	}
 }

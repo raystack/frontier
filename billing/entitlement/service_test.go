@@ -2,6 +2,7 @@ package entitlement_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -27,17 +28,20 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 	ctx := context.Background()
 	type args struct {
 		customerID string
+		orgID      string
 	}
 	tests := []struct {
-		name    string
-		args    args
-		wantErr bool
-		setup   func() *entitlement.Service
+		name      string
+		args      args
+		wantErr   bool
+		wantErrIs error
+		setup     func() *entitlement.Service
 	}{
 		{
 			name: "should not return error if customer is not subscribed to any plan",
 			args: args{
 				customerID: "1",
+				orgID:      "org-1",
 			},
 			wantErr: false,
 			setup: func() *entitlement.Service {
@@ -52,6 +56,7 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 			name: "should not return error if customer has no active subscriptions",
 			args: args{
 				customerID: "2",
+				orgID:      "org-2",
 			},
 			wantErr: false,
 			setup: func() *entitlement.Service {
@@ -71,6 +76,7 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 			name: "should return error if failed to list subscriptions",
 			args: args{
 				customerID: "3",
+				orgID:      "org-3",
 			},
 			wantErr: true,
 			setup: func() *entitlement.Service {
@@ -85,6 +91,7 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 			name: "should return error if failed to get plan by id",
 			args: args{
 				customerID: "4",
+				orgID:      "org-4",
 			},
 			wantErr: true,
 			setup: func() *entitlement.Service {
@@ -105,8 +112,10 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 			name: "should return error if plan member count limit is breached",
 			args: args{
 				customerID: "5",
+				orgID:      "org-5",
 			},
-			wantErr: true,
+			wantErr:   true,
+			wantErrIs: product.ErrPerSeatLimitReached,
 			setup: func() *entitlement.Service {
 				s, mockSubscription, _, mockPlan, mockOrg := mockService(t)
 				mockSubscription.EXPECT().List(ctx, subscription.Filter{
@@ -128,7 +137,7 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 						},
 					},
 				}, nil)
-				mockOrg.EXPECT().MemberCount(ctx, "5").Return(int64(5), nil)
+				mockOrg.EXPECT().MemberCount(ctx, "org-5").Return(int64(5), nil)
 				return s
 			},
 		},
@@ -136,6 +145,7 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 			name: "should not return error if plan member count is within limits",
 			args: args{
 				customerID: "6",
+				orgID:      "org-6",
 			},
 			setup: func() *entitlement.Service {
 				s, mockSubscription, _, mockPlan, mockOrg := mockService(t)
@@ -158,7 +168,67 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 						},
 					},
 				}, nil)
-				mockOrg.EXPECT().MemberCount(ctx, "6").Return(int64(3), nil)
+				mockOrg.EXPECT().MemberCount(ctx, "org-6").Return(int64(3), nil)
+				return s
+			},
+			wantErr: false,
+		},
+		{
+			name: "should not return error if plan member count equals the limit",
+			args: args{
+				customerID: "7",
+				orgID:      "org-7",
+			},
+			setup: func() *entitlement.Service {
+				s, mockSubscription, _, mockPlan, mockOrg := mockService(t)
+				mockSubscription.EXPECT().List(ctx, subscription.Filter{
+					CustomerID: "7",
+				}).Return([]subscription.Subscription{
+					{
+						PlanID: "1",
+						State:  subscription.StateActive.String(),
+					},
+				}, nil)
+				mockPlan.EXPECT().GetByID(ctx, "1").Return(plan.Plan{
+					Products: []product.Product{
+						{
+							ID:       "1",
+							Behavior: product.PerSeatBehavior,
+							Config: product.BehaviorConfig{
+								SeatLimit: 4,
+							},
+						},
+					},
+				}, nil)
+				mockOrg.EXPECT().MemberCount(ctx, "org-7").Return(int64(4), nil)
+				return s
+			},
+			wantErr: false,
+		},
+		{
+			name: "should not count members if the per seat product has no seat limit",
+			args: args{
+				customerID: "8",
+				orgID:      "org-8",
+			},
+			setup: func() *entitlement.Service {
+				s, mockSubscription, _, mockPlan, _ := mockService(t)
+				mockSubscription.EXPECT().List(ctx, subscription.Filter{
+					CustomerID: "8",
+				}).Return([]subscription.Subscription{
+					{
+						PlanID: "1",
+						State:  subscription.StateActive.String(),
+					},
+				}, nil)
+				mockPlan.EXPECT().GetByID(ctx, "1").Return(plan.Plan{
+					Products: []product.Product{
+						{
+							ID:       "1",
+							Behavior: product.PerSeatBehavior,
+						},
+					},
+				}, nil)
 				return s
 			},
 			wantErr: false,
@@ -167,8 +237,12 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := tt.setup()
-			if err := s.CheckPlanEligibility(ctx, tt.args.customerID); (err != nil) != tt.wantErr {
+			err := s.CheckPlanEligibility(ctx, tt.args.customerID, tt.args.orgID)
+			if (err != nil) != tt.wantErr {
 				t.Errorf("CheckPlanEligibility() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
+				t.Errorf("CheckPlanEligibility() error = %v, want it to be %v", err, tt.wantErrIs)
 			}
 		})
 	}

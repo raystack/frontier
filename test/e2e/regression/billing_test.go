@@ -1715,6 +1715,100 @@ func (s *BillingRegressionTestSuite) TestUserDeleteRefusedWhileAnOrgHasAPaidSubs
 	s.Assert().Equal("active", subResp.Msg.GetSubscription().GetState())
 }
 
+func (s *BillingRegressionTestSuite) TestResourceCallsRefusedWhileAnOrgIsOverItsSeatLimit() {
+	ctxOrgAdminAuth := testbench.ContextWithAuth(context.Background(), s.adminCookie)
+
+	_, ownerCtx := signUpUser(s.T(), s.testBench.Client, "seat-limit-owner@raystack.org")
+	orgResp, err := s.testBench.Client.CreateOrganization(ownerCtx, connect.NewRequest(&frontierv1beta1.CreateOrganizationRequest{
+		Body: &frontierv1beta1.OrganizationRequestBody{Title: "seat-limit-org", Name: "seat-limit-org"},
+	}))
+	s.Require().NoError(err)
+	orgID := orgResp.Msg.GetOrganization().GetId()
+
+	projectResp, err := s.testBench.Client.CreateProject(ownerCtx, connect.NewRequest(&frontierv1beta1.CreateProjectRequest{
+		Body: &frontierv1beta1.ProjectRequestBody{Name: "seat-limit-project", OrgId: orgID},
+	}))
+	s.Require().NoError(err)
+	projectID := projectResp.Msg.GetProject().GetId()
+
+	planResp, err := s.testBench.AdminClient.CreatePlan(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.CreatePlanRequest{
+		Body: &frontierv1beta1.PlanRequestBody{
+			Name:     "seat-limit-plan",
+			Title:    "Seat Limit Plan",
+			Interval: "month",
+			State:    "active",
+			Products: []*frontierv1beta1.Product{{
+				Name:           "seat-limit-plan-product",
+				Title:          "Seat Limit Product",
+				Behavior:       product.PerSeatBehavior.String(),
+				BehaviorConfig: &frontierv1beta1.Product_BehaviorConfig{SeatLimit: 1},
+				Prices:         []*frontierv1beta1.Price{{Currency: "usd", Amount: 100, Interval: "month"}},
+			}},
+		},
+	}))
+	s.Require().NoError(err)
+
+	var accountID string
+	s.Require().Eventually(func() bool {
+		resp, err := s.testBench.Client.ListBillingAccounts(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.ListBillingAccountsRequest{OrgId: orgID}))
+		if err != nil || len(resp.Msg.GetBillingAccounts()) == 0 {
+			return false
+		}
+		accountID = resp.Msg.GetBillingAccounts()[0].GetId()
+		return true
+	}, 2*time.Second, 20*time.Millisecond)
+
+	_, err = s.testBench.AdminClient.DelegatedCheckout(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.DelegatedCheckoutRequest{
+		OrgId:            orgID,
+		BillingId:        accountID,
+		SubscriptionBody: &frontierv1beta1.CheckoutSubscriptionBody{Plan: planResp.Msg.GetPlan().GetId()},
+	}))
+	s.Require().NoError(err)
+
+	rolesResp, err := s.testBench.Client.ListRoles(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.ListRolesRequest{
+		State:  "enabled",
+		Scopes: []string{schema.OrganizationNamespace},
+	}))
+	s.Require().NoError(err)
+	viewerRoleIdx := slices.IndexFunc(rolesResp.Msg.GetRoles(), func(r *frontierv1beta1.Role) bool {
+		return r.GetName() == schema.RoleOrganizationViewer
+	})
+	s.Require().NotEqual(-1, viewerRoleIdx, "org viewer role not found")
+	viewerRoleID := rolesResp.Msg.GetRoles()[viewerRoleIdx].GetId()
+
+	memberID, _ := signUpUser(s.T(), s.testBench.Client, "seat-limit-member@raystack.org")
+
+	listProjectResources := func() error {
+		_, err := s.testBench.Client.ListProjectResources(ownerCtx, connect.NewRequest(&frontierv1beta1.ListProjectResourcesRequest{ProjectId: projectID}))
+		return err
+	}
+
+	s.Run("1. should allow resource calls while members are within the seat limit", func() {
+		s.Assert().NoError(listProjectResources())
+	})
+	s.Run("2. should refuse resource calls once members exceed the seat limit", func() {
+		addMembersResp, err := s.testBench.AdminClient.AddOrganizationMembers(ctxOrgAdminAuth, connect.NewRequest(&frontierv1beta1.AddOrganizationMembersRequest{
+			OrgId:   orgID,
+			Members: []*frontierv1beta1.OrgMemberEntry{{UserId: memberID, RoleId: viewerRoleID}},
+		}))
+		requireAddOrgMembersSuccess(s.T(), addMembersResp, err)
+
+		err = listProjectResources()
+		s.Assert().Equal(connect.CodeFailedPrecondition, connect.CodeOf(err))
+		s.Assert().ErrorContains(err, "per seat limit reached")
+	})
+	s.Run("3. should allow resource calls again once a member is removed", func() {
+		_, err := s.testBench.Client.RemoveOrganizationMember(ownerCtx, connect.NewRequest(&frontierv1beta1.RemoveOrganizationMemberRequest{
+			OrgId:         orgID,
+			PrincipalId:   memberID,
+			PrincipalType: schema.UserPrincipal,
+		}))
+		s.Require().NoError(err)
+
+		s.Assert().NoError(listProjectResources())
+	})
+}
+
 func TestEndToEndBillingRegressionTestSuite(t *testing.T) {
 	suite.Run(t, new(BillingRegressionTestSuite))
 }

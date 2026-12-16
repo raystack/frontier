@@ -8,6 +8,7 @@ import (
 	"github.com/raystack/frontier/billing/checkout"
 	"github.com/raystack/frontier/billing/customer"
 	"github.com/raystack/frontier/billing/entitlement"
+	"github.com/raystack/frontier/billing/product"
 	"github.com/raystack/frontier/core/audit"
 	"github.com/raystack/frontier/core/organization"
 	"github.com/raystack/frontier/core/project"
@@ -171,7 +172,10 @@ func (h *ConnectHandler) CheckPlanEntitlement(ctx context.Context, obj relation.
 					"customer_id", customr.ID,
 					"org_id", orgID)
 			}
-			if err := h.entitlementService.CheckPlanEligibility(ctx, customr.ID); err != nil {
+			if err := h.entitlementService.CheckPlanEligibility(ctx, customr.ID, orgID); err != nil {
+				if errors.Is(err, product.ErrPerSeatLimitReached) {
+					return connect.NewError(connect.CodeFailedPrecondition, ErrPerSeatLimitReached)
+				}
 				errorLogger.LogUnexpectedError(ctx, request, "CheckPlanEntitlement", err,
 					"customer_id", customr.ID,
 					"org_id", orgID)

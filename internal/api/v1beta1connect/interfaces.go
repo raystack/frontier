@@ -94,7 +94,7 @@ type DomainService interface {
 
 type EntitlementService interface {
 	Check(ctx context.Context, customerID, featureID string) (bool, error)
-	CheckPlanEligibility(ctx context.Context, customerID string) error
+	CheckPlanEligibility(ctx context.Context, customerID, orgID string) error
 }
 
 type OrgBillingService interface {
