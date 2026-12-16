@@ -58,9 +58,10 @@ func GenerateUserSlug(email string) string {
 	regex := "[^a-zA-Z0-9]+"
 	localPart := regexp.MustCompile(regex).ReplaceAllString(email[:i], "")
 	if localPart == "" {
-		// nothing is left of e.g. "_" or "用户", use a hash so that the slug stays unique to the email
+		// nothing is left of e.g. "_" or "用户", use a hash so that the slug stays unique to the email.
+		// "__" keeps it apart from other slugs, as a domain can't start with a period.
 		hash := sha256.Sum256([]byte(email[:i]))
-		localPart = "u" + hex.EncodeToString(hash[:8])
+		localPart = "u__" + hex.EncodeToString(hash[:8])
 	}
 	if unicode.IsDigit(rune(localPart[0])) {
 		localPart = fmt.Sprintf("u%s", localPart)
