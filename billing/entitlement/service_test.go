@@ -2,6 +2,7 @@ package entitlement_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -30,10 +31,11 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 		orgID      string
 	}
 	tests := []struct {
-		name    string
-		args    args
-		wantErr bool
-		setup   func() *entitlement.Service
+		name      string
+		args      args
+		wantErr   bool
+		wantErrIs error
+		setup     func() *entitlement.Service
 	}{
 		{
 			name: "should not return error if customer is not subscribed to any plan",
@@ -112,7 +114,8 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 				customerID: "5",
 				orgID:      "org-5",
 			},
-			wantErr: true,
+			wantErr:   true,
+			wantErrIs: product.ErrPerSeatLimitReached,
 			setup: func() *entitlement.Service {
 				s, mockSubscription, _, mockPlan, mockOrg := mockService(t)
 				mockSubscription.EXPECT().List(ctx, subscription.Filter{
@@ -234,8 +237,12 @@ func TestService_CheckPlanEligibility(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := tt.setup()
-			if err := s.CheckPlanEligibility(ctx, tt.args.customerID, tt.args.orgID); (err != nil) != tt.wantErr {
+			err := s.CheckPlanEligibility(ctx, tt.args.customerID, tt.args.orgID)
+			if (err != nil) != tt.wantErr {
 				t.Errorf("CheckPlanEligibility() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
+				t.Errorf("CheckPlanEligibility() error = %v, want it to be %v", err, tt.wantErrIs)
 			}
 		})
 	}

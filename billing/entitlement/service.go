@@ -118,7 +118,7 @@ func (s *Service) CheckPlanEligibility(ctx context.Context, customerID, orgID st
 				if err != nil {
 					return err
 				}
-				if count > prod.Config.SeatLimit {
+				if prod.IsSeatLimitBreached(count) {
 					return product.ErrPerSeatLimitReached
 				}
 			}
