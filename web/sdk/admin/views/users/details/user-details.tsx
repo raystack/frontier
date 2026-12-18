@@ -7,6 +7,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import type { User } from "@raystack/proton/frontier";
 import { FrontierServiceQueries } from "@raystack/proton/frontier";
 import { UserDetailsSecurityContent } from "./security/security";
+import { UserDetailsOrganizationsContent } from "./organizations";
 import { useTerminology } from "../../../hooks/useTerminology";
 
 interface UserDetailContentProps {
@@ -20,7 +21,11 @@ export const UserDetailContent = ({ user, refetch, currentPath, onNavigate }: Us
   return (
     <UserProvider value={{ user, reset: refetch }}>
       <UserDetailsLayout currentPath={currentPath} onNavigate={onNavigate}>
-        <UserDetailsSecurityContent />
+        {currentPath?.endsWith("/security") ? (
+          <UserDetailsSecurityContent />
+        ) : (
+          <UserDetailsOrganizationsContent onNavigate={onNavigate} />
+        )}
       </UserDetailsLayout>
     </UserProvider>
   );

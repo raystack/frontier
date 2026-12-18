@@ -18,9 +18,9 @@ export default function UsersPage() {
 
   const onNavigateToUser = useCallback(
     (id: string) => {
-      navigate(`/${paths.users}/${id}/security`);
+      navigate(`/${paths.users}/${id}/${paths.organizations}`);
     },
-    [navigate, paths.users],
+    [navigate, paths.users, paths.organizations],
   );
 
   return (

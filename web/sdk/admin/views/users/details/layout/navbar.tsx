@@ -29,7 +29,13 @@ export const UserDetailsNavbar = ({
   const t = useTerminology();
   const paths = useAdminPaths();
 
-  const links = [{ name: "Security", path: `/${paths.users}/${user?.id}/security` }];
+  const links = [
+    {
+      name: t.organization({ plural: true, case: "capital" }),
+      path: `/${paths.users}/${user?.id}/${paths.organizations}`,
+    },
+    { name: "Security", path: `/${paths.users}/${user?.id}/security` },
+  ];
 
   return (
     <nav className={styles.navbar}>

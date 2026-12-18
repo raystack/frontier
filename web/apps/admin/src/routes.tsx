@@ -84,8 +84,9 @@ export default memo(function AppRoutes() {
         <Route path={paths.users}>
           <Route index element={<UsersPage />} />
           <Route path=":userId">
-            {/* Security is the default tab */}
-            <Route index element={<Navigate to="security" replace />} />
+            {/* Organizations is the default tab */}
+            <Route index element={<Navigate to={paths.organizations} replace />} />
+            <Route path={paths.organizations} element={<UsersPage />} />
             <Route path="security" element={<UsersPage />} />
           </Route>
         </Route>
