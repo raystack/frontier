@@ -13,7 +13,7 @@ import styles from "../../../../components/navbar.module.css";
 import { useUser } from "../user-context";
 import { useTerminology } from "../../../../hooks/useTerminology";
 import { useAdminPaths } from "../../../../hooks/useAdminPaths";
-import { getActiveTab, useUserTabs } from "../tabs";
+import { getActiveTab } from "../tabs";
 
 interface UserDetailsNavbarProps {
   toggleSidePanel: () => void;
@@ -26,12 +26,11 @@ export const UserDetailsNavbar = ({
   currentPath = "",
   onNavigate,
 }: UserDetailsNavbarProps) => {
-  const { user, search } = useUser();
+  const { user, search, tabs } = useUser();
   const displayName = user?.title || user?.email || "";
   const t = useTerminology();
   const paths = useAdminPaths();
 
-  const tabs = useUserTabs();
   const activeTab = getActiveTab(tabs, currentPath);
 
   return (

@@ -7,6 +7,7 @@ import { UserProvider } from "./user-context";
 import { useQuery } from "@connectrpc/connect-query";
 import { FrontierServiceQueries } from "@raystack/proton/frontier";
 import { useTerminology } from "../../../hooks/useTerminology";
+import { type UserTab, useDefaultUserTabs } from "./tabs";
 
 export type UserDetailsViewProps = {
   /** The user ID, typically from route params (e.g. `useParams`). */
@@ -15,6 +16,8 @@ export type UserDetailsViewProps = {
   currentPath?: string;
   /** Navigation for tabs, breadcrumbs and row clicks. */
   onNavigate?: (path: string) => void;
+  /** Navbar tabs in display order; defaults to the built-in tabs. */
+  tabs?: UserTab[];
   /** The active tab, e.g. `UserOrganizationsView` or `UserSecurityView`. */
   children?: ReactNode;
 };
@@ -23,9 +26,11 @@ export const UserDetailsView = ({
   userId,
   currentPath,
   onNavigate,
+  tabs,
   children,
 }: UserDetailsViewProps) => {
   const t = useTerminology();
+  const defaultTabs = useDefaultUserTabs();
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const { data, isLoading, refetch } = useQuery(
@@ -72,6 +77,7 @@ export const UserDetailsView = ({
         user,
         reset: refetch,
         onNavigate,
+        tabs: tabs ?? defaultTabs,
         search: {
           isVisible: isSearchVisible,
           setVisibility: setIsSearchVisible,

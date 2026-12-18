@@ -1,6 +1,6 @@
 import { UsersList } from "./list/list";
 import { UserDetailsView } from "./details/user-details";
-import { getActiveTab, useUserTabs } from "./details/tabs";
+import { getActiveTab, type UserTab, useDefaultUserTabs } from "./details/tabs";
 
 export type UsersViewProps = {
   /** When set, renders the user detail view for this user ID instead of the list. */
@@ -13,6 +13,8 @@ export type UsersViewProps = {
   onNavigateToUser?: (userId: string) => void;
   currentPath?: string;
   onNavigate?: (path: string) => void;
+  /** Detail tabs in display order, each with a `View`; defaults to the built-in tabs. */
+  tabs?: UserTab[];
 };
 
 export default function UsersView({
@@ -22,8 +24,10 @@ export default function UsersView({
   onNavigateToUser,
   currentPath,
   onNavigate,
+  tabs: customTabs,
 }: UsersViewProps = {}) {
-  const tabs = useUserTabs();
+  const defaultTabs = useDefaultUserTabs();
+  const tabs = customTabs ?? defaultTabs;
 
   if (selectedUserId) {
     const { View: ActiveTab } = getActiveTab(tabs, currentPath);
@@ -31,8 +35,9 @@ export default function UsersView({
       <UserDetailsView
         userId={selectedUserId}
         currentPath={currentPath}
-        onNavigate={onNavigate}>
-        <ActiveTab />
+        onNavigate={onNavigate}
+        tabs={tabs}>
+        {ActiveTab ? <ActiveTab /> : null}
       </UserDetailsView>
     );
   }

@@ -8,21 +8,28 @@ export interface UserTab {
   /** Last URL segment of the tab, e.g. `/users/:id/<key>`. */
   key: string;
   label: string;
-  View: ComponentType;
+  /** Tab content; only `UsersView` needs it, routed hosts render their own. */
+  View?: ComponentType;
 }
 
-/** The user details tabs, in display order; the first is the default. */
-export const useUserTabs = (): UserTab[] => {
+/** Built-in user tabs by name, for hosts composing their own `tabs` list. */
+export const useUserTabs = () => {
   const t = useTerminology();
   const paths = useAdminPaths();
-  return [
-    {
+  return {
+    organizations: {
       key: paths.organizations,
       label: t.organization({ plural: true, case: "capital" }),
       View: UserOrganizationsView,
     },
-    { key: "security", label: "Security", View: UserSecurityView },
-  ];
+    security: { key: "security", label: "Security", View: UserSecurityView },
+  } satisfies Record<string, UserTab>;
+};
+
+/** Built-in tabs in display order; the first is the default. */
+export const useDefaultUserTabs = (): UserTab[] => {
+  const { organizations, security } = useUserTabs();
+  return [organizations, security];
 };
 
 /** The tab named by the path's last segment, or the default tab. */

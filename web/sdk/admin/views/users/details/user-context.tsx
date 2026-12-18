@@ -1,12 +1,14 @@
 import { User } from "@raystack/proton/frontier";
 import { createContext, useContext } from "react";
 import type { SearchConfig } from "../../organizations/details/contexts/organization-context";
+import type { UserTab } from "./tabs";
 
 interface UserContextType {
   user: User | undefined;
   reset?: () => void;
   search: SearchConfig;
   onNavigate?: (path: string) => void;
+  tabs: UserTab[];
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
