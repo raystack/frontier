@@ -1,5 +1,6 @@
 import { UsersList } from "./list/list";
-import { UserDetailsByUserId } from "./details/user-details";
+import { UserDetailsView } from "./details/user-details";
+import { getActiveTab, useUserTabs } from "./details/tabs";
 
 export type UsersViewProps = {
   /** When set, renders the user detail view for this user ID instead of the list. */
@@ -22,8 +23,18 @@ export default function UsersView({
   currentPath,
   onNavigate,
 }: UsersViewProps = {}) {
+  const tabs = useUserTabs();
+
   if (selectedUserId) {
-    return <UserDetailsByUserId userId={selectedUserId} currentPath={currentPath} onNavigate={onNavigate} />;
+    const { View: ActiveTab } = getActiveTab(tabs, currentPath);
+    return (
+      <UserDetailsView
+        userId={selectedUserId}
+        currentPath={currentPath}
+        onNavigate={onNavigate}>
+        <ActiveTab />
+      </UserDetailsView>
+    );
   }
 
   return (

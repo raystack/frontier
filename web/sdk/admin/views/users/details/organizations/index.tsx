@@ -13,14 +13,9 @@ import { useUser } from "../user-context";
 import { getColumns, getNameLabel, getRoleLabel } from "./columns";
 import styles from "./organizations.module.css";
 
-interface UserDetailsOrganizationsContentProps {
-  onNavigate?: (path: string) => void;
-}
-
-export const UserDetailsOrganizationsContent = ({
-  onNavigate,
-}: UserDetailsOrganizationsContentProps) => {
-  const { user, search } = useUser();
+/** Organizations tab; render inside `UserDetailsView`. */
+export const UserOrganizationsView = () => {
+  const { user, search, onNavigate } = useUser();
   const { setVisibility, onChange: onSearchChange, query: searchQuery } = search;
   const paths = useAdminPaths();
   const t = useTerminology();

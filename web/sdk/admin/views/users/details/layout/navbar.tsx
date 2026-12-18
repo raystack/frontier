@@ -13,6 +13,7 @@ import styles from "../../../../components/navbar.module.css";
 import { useUser } from "../user-context";
 import { useTerminology } from "../../../../hooks/useTerminology";
 import { useAdminPaths } from "../../../../hooks/useAdminPaths";
+import { getActiveTab, useUserTabs } from "../tabs";
 
 interface UserDetailsNavbarProps {
   toggleSidePanel: () => void;
@@ -30,13 +31,8 @@ export const UserDetailsNavbar = ({
   const t = useTerminology();
   const paths = useAdminPaths();
 
-  const links = [
-    {
-      name: t.organization({ plural: true, case: "capital" }),
-      path: `/${paths.users}/${user?.id}/${paths.organizations}`,
-    },
-    { name: "Security", path: `/${paths.users}/${user?.id}/security` },
-  ];
+  const tabs = useUserTabs();
+  const activeTab = getActiveTab(tabs, currentPath);
 
   return (
     <nav className={styles.navbar}>
@@ -64,20 +60,19 @@ export const UserDetailsNavbar = ({
           </Breadcrumb.Item>
         </Breadcrumb>
         <Flex gap={3}>
-          {links.map((link, index) => {
-            const isActive = currentPath.startsWith(link.path);
-            return (
-              <Chip
-                key={link.path + index}
-                data-state={isActive ? "active" : undefined}
-                variant="filled"
-                className={styles["nav-chip"]}
-                onClick={() => onNavigate?.(link.path)}
-                data-test-id={`admin-nav-link-${link.name}`}>
-                {link.name}
-              </Chip>
-            );
-          })}
+          {tabs.map(tab => (
+            <Chip
+              key={tab.key}
+              data-state={tab.key === activeTab.key ? "active" : undefined}
+              variant="filled"
+              className={styles["nav-chip"]}
+              onClick={() =>
+                onNavigate?.(`/${paths.users}/${user?.id}/${tab.key}`)
+              }
+              data-test-id={`admin-nav-link-${tab.label}`}>
+              {tab.label}
+            </Chip>
+          ))}
         </Flex>
       </Flex>
       <Flex align="center" gap={4}>

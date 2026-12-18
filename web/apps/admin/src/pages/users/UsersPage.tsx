@@ -1,15 +1,13 @@
 import { UsersView, useAdminPaths } from "@raystack/frontier/admin";
 import { useCallback } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { clients } from "~/connect/clients";
 import { exportCsvFromStream } from "~/utils/helper";
 
 const adminClient = clients.admin({ useBinary: true });
 
 export default function UsersPage() {
-  const { userId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const paths = useAdminPaths();
 
   const onExportUsers = useCallback(async () => {
@@ -25,12 +23,8 @@ export default function UsersPage() {
 
   return (
     <UsersView
-      selectedUserId={userId}
-      onCloseDetail={() => navigate(`/${paths.users}`)}
       onExportUsers={onExportUsers}
       onNavigateToUser={onNavigateToUser}
-      currentPath={location.pathname}
-      onNavigate={navigate}
     />
   );
 }

@@ -6,6 +6,7 @@ interface UserContextType {
   user: User | undefined;
   reset?: () => void;
   search: SearchConfig;
+  onNavigate?: (path: string) => void;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
