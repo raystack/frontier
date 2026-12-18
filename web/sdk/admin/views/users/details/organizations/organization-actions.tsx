@@ -47,6 +47,7 @@ export const OrganizationActions = ({
           roles={roles}
           user={orgUser}
           organizationId={data.orgId}
+          organizationName={data.orgTitle || data.orgName}
           onRoleUpdate={() => {
             setIsAssignRoleOpen(false);
             onReset();
