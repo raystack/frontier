@@ -1,4 +1,4 @@
-import { IconButton, Menu, Skeleton } from "@raystack/apsara";
+import { IconButton, Menu } from "@raystack/apsara";
 import { DotsHorizontalIcon } from "@radix-ui/react-icons";
 import { useMemo, useState } from "react";
 import {
@@ -21,7 +21,10 @@ export const OrganizationActions = ({
 }: OrganizationActionsProps) => {
   const [isAssignRoleOpen, setIsAssignRoleOpen] = useState(false);
   const { user } = useUser();
-  const { roles, isLoading } = useOrganizationRoles(data.orgId);
+  // Only the dialog needs roles; fetch them when it opens (cached after).
+  const { roles, isLoading } = useOrganizationRoles(data.orgId, {
+    enabled: isAssignRoleOpen,
+  });
 
   // AssignRole expects an org-user shape; build it from this membership row.
   const orgUser = useMemo(
@@ -37,11 +40,9 @@ export const OrganizationActions = ({
     [user, data.roleNames, data.roleTitles, data.roleIds],
   );
 
-  if (isLoading) return <Skeleton height={32} />;
-
   return (
     <>
-      {isAssignRoleOpen && data.orgId && (
+      {isAssignRoleOpen && !isLoading && data.orgId && (
         <AssignRole
           roles={roles}
           user={orgUser}

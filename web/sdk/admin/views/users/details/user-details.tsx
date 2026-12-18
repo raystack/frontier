@@ -1,4 +1,5 @@
 import { Flex, EmptyState, Spinner } from "@raystack/apsara";
+import { useState } from "react";
 import { PageTitle } from "../../../components/PageTitle";
 import UserIcon from "../../../assets/icons/UsersIcon";
 import { UserDetailsLayout } from "./layout";
@@ -18,8 +19,21 @@ interface UserDetailContentProps {
 }
 
 export const UserDetailContent = ({ user, refetch, currentPath, onNavigate }: UserDetailContentProps) => {
+  const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
   return (
-    <UserProvider value={{ user, reset: refetch }}>
+    <UserProvider
+      value={{
+        user,
+        reset: refetch,
+        search: {
+          isVisible: isSearchVisible,
+          setVisibility: setIsSearchVisible,
+          query: searchQuery,
+          onChange: setSearchQuery,
+        },
+      }}>
       <UserDetailsLayout currentPath={currentPath} onNavigate={onNavigate}>
         {currentPath?.endsWith("/security") ? (
           <UserDetailsSecurityContent />

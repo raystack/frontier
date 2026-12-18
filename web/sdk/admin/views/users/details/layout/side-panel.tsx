@@ -2,13 +2,13 @@ import { Avatar, getAvatarColor, SidePanel, Text } from "@raystack/apsara";
 import { SidePanelDetails } from "./side-panel-details";
 import { SidePanelInvitation } from "./side-panel-invitation";
 import styles from "./side-panel.module.css";
-import { getUserName } from "../../util";
 import { useUser } from "../user-context";
 import { FrontierServiceQueries } from "@raystack/proton/frontier";
 import { useQuery } from "@connectrpc/connect-query";
 
 export const UserDetailsSidePanel = () => {
   const { user } = useUser();
+  const displayName = user?.title || user?.email || "";
 
   const {
     data: invitationsResponse,
@@ -35,10 +35,10 @@ export const UserDetailsSidePanel = () => {
       data-test-id="admin-user-details-sidepanel"
       className={styles["side-panel"]}>
       <SidePanel.Header
-        title={getUserName(user)}
+        title={displayName}
         icon={
           <Avatar
-            fallback={getUserName(user)?.[0]}
+            fallback={displayName?.[0]?.toUpperCase()}
             color={getAvatarColor(user?.id || "")}
             src={user?.avatar}
           />

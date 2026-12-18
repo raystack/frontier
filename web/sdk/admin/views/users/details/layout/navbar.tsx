@@ -4,12 +4,12 @@ import {
   Chip,
   Flex,
   IconButton,
+  Search,
   getAvatarColor,
 } from "@raystack/apsara";
 import { SidebarIcon } from "@raystack/apsara/icons";
 import UserIcon from "../../../../assets/icons/UsersIcon";
 import styles from "../../../../components/navbar.module.css";
-import { getUserName } from "../../util";
 import { useUser } from "../user-context";
 import { useTerminology } from "../../../../hooks/useTerminology";
 import { useAdminPaths } from "../../../../hooks/useAdminPaths";
@@ -25,7 +25,8 @@ export const UserDetailsNavbar = ({
   currentPath = "",
   onNavigate,
 }: UserDetailsNavbarProps) => {
-  const { user } = useUser();
+  const { user, search } = useUser();
+  const displayName = user?.title || user?.email || "";
   const t = useTerminology();
   const paths = useAdminPaths();
 
@@ -54,12 +55,12 @@ export const UserDetailsNavbar = ({
               <Avatar
                 color={getAvatarColor(user?.id || "")}
                 src={user?.avatar}
-                fallback={getUserName(user)?.[0]}
+                fallback={displayName?.[0]?.toUpperCase()}
                 size={1}
               />
             }
             data-test-id="admin-user-details-breadcrumb-user">
-            {getUserName(user)}
+            {displayName}
           </Breadcrumb.Item>
         </Breadcrumb>
         <Flex gap={3}>
@@ -80,6 +81,17 @@ export const UserDetailsNavbar = ({
         </Flex>
       </Flex>
       <Flex align="center" gap={4}>
+        {search.isVisible ? (
+          <Search
+            value={search.query}
+            onChange={e => search.onChange(e.target.value)}
+            onClear={() => search.onChange("")}
+            placeholder="Search"
+            size="small"
+            showClearButton
+            data-test-id="admin-user-details-navbar-search"
+          />
+        ) : null}
         <IconButton
           size={3}
           data-test-id="admin-user-details-sidepanel-button"

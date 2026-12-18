@@ -1,26 +1,36 @@
 import { Avatar, DataTableColumnDef, Flex, Text } from "@raystack/apsara";
 import type { SearchUserOrganizationsResponse_UserOrganization } from "@raystack/proton/frontier";
-import { formatTimestamp, TimeStamp } from "~/admin/utils/connect-timestamp";
+import { formatTimestamp, timestampToDate } from "~/admin/utils/connect-timestamp";
 import { OrganizationActions } from "./organization-actions";
 import styles from "./organizations.module.css";
 
+type UserOrganization = SearchUserOrganizationsResponse_UserOrganization;
+
+export const getNameLabel = (row: UserOrganization) =>
+  row.orgTitle || row.orgName || "";
+
+export const getRoleLabel = (row: UserOrganization) =>
+  row.roleTitles?.join(", ") || "-";
+
 export const getColumns = ({
   onReset,
+  roleOptions,
 }: {
   onReset: () => void;
-}): DataTableColumnDef<
-  SearchUserOrganizationsResponse_UserOrganization,
-  unknown
->[] => [
+  roleOptions: string[];
+}): DataTableColumnDef<UserOrganization, unknown>[] => [
   {
-    accessorKey: "orgTitle",
+    // Plain-value accessors below so client-side search, filter and sort see
+    // strings and dates instead of proto objects.
+    accessorKey: "name",
+    accessorFn: getNameLabel,
     header: "Name",
     classNames: {
       cell: styles["name-column"],
       header: styles["name-column"],
     },
-    cell: ({ row }) => {
-      const name = row.original.orgTitle || row.original.orgName;
+    cell: ({ row, getValue }) => {
+      const name = getValue() as string;
       return (
         <Flex gap={4} align="center">
           <Avatar
@@ -32,31 +42,33 @@ export const getColumns = ({
         </Flex>
       );
     },
+    filterType: "string",
+    enableColumnFilter: true,
     enableSorting: true,
   },
   {
-    accessorKey: "roleTitles",
+    accessorKey: "role",
+    accessorFn: getRoleLabel,
     header: "Role",
-    cell: ({ getValue }) => (
-      <Text>{(getValue() as string[] | undefined)?.join(", ") || "-"}</Text>
-    ),
+    cell: ({ getValue }) => <Text>{getValue() as string}</Text>,
+    filterType: "multiselect",
+    filterOptions: roleOptions.map(role => ({ label: role, value: role })),
+    enableColumnFilter: true,
+    enableSorting: true,
   },
   {
-    accessorKey: "orgJoinedOn",
+    accessorKey: "joinedOn",
+    accessorFn: row => timestampToDate(row.orgJoinedOn),
     header: "Joined On",
-    cell: ({ getValue }) => (
-      <Text>{formatTimestamp(getValue() as TimeStamp)}</Text>
+    cell: ({ row }) => (
+      <Text>{formatTimestamp(row.original.orgJoinedOn)}</Text>
     ),
+    filterType: "date",
+    enableColumnFilter: true,
     enableSorting: true,
   },
   {
-    accessorKey: "projectCount",
-    header: "Projects",
-    cell: ({ getValue }) => <Text>{Number(getValue() ?? 0) || "-"}</Text>,
-    enableSorting: true,
-  },
-  {
-    accessorKey: "orgId",
+    accessorKey: "actions",
     header: "",
     classNames: {
       header: styles["table-action-column"],
