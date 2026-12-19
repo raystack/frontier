@@ -33,7 +33,8 @@ export const UserOrganizationsView = () => {
       onSearchChange("");
       setVisibility(false);
     };
-  }, [setVisibility, onSearchChange]);
+    // user id: a cached user switch keeps this tab mounted; reset its search.
+  }, [setVisibility, onSearchChange, user?.id]);
 
   if (error) {
     return (
@@ -46,7 +47,6 @@ export const UserOrganizationsView = () => {
   }
 
   const userOrganizations = data?.userOrganizations || [];
-  const roleOptions = [...new Set(userOrganizations.map(getRoleLabel))];
   // Filtered here, not via DataTable's query.search: in client mode Apsara
   // only syncs a non-empty search, so clearing it would leave rows filtered.
   const term = searchQuery.trim().toLowerCase();
@@ -64,7 +64,7 @@ export const UserOrganizationsView = () => {
   return (
     <DataTable
       data={rows}
-      columns={getColumns({ onReset: refetch, roleOptions })}
+      columns={getColumns({ onReset: refetch })}
       mode="client"
       isLoading={isLoading}
       defaultSort={{ name: "joinedOn", order: "desc" }}

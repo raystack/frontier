@@ -1,6 +1,6 @@
-import { IconButton, Menu } from "@raystack/apsara";
+import { IconButton, Menu, toastManager } from "@raystack/apsara";
 import { DotsHorizontalIcon } from "@radix-ui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   type SearchUserOrganizationsResponse_UserOrganization,
   SearchOrganizationUsersResponse_OrganizationUserSchema,
@@ -22,9 +22,20 @@ export const OrganizationActions = ({
   const [isAssignRoleOpen, setIsAssignRoleOpen] = useState(false);
   const { user } = useUser();
   // Only the dialog needs roles; fetch them when it opens (cached after).
-  const { roles, isLoading } = useOrganizationRoles(data.orgId, {
+  const { roles, isLoading, error } = useOrganizationRoles(data.orgId, {
     enabled: isAssignRoleOpen,
   });
+
+  // Don't open an empty dialog when roles fail to load.
+  useEffect(() => {
+    if (!isAssignRoleOpen || !error) return;
+    toastManager.add({
+      title: "Failed to load roles",
+      description: error.message,
+      type: "error",
+    });
+    setIsAssignRoleOpen(false);
+  }, [isAssignRoleOpen, error]);
 
   // AssignRole expects an org-user shape; build it from this membership row.
   const orgUser = useMemo(
@@ -42,12 +53,12 @@ export const OrganizationActions = ({
 
   return (
     <>
-      {isAssignRoleOpen && !isLoading && data.orgId && (
+      {isAssignRoleOpen && !isLoading && !error && data.orgId && (
         <AssignRole
           roles={roles}
           user={orgUser}
           organizationId={data.orgId}
-          organizationName={data.orgTitle || data.orgName}
+          organizationTitle={data.orgTitle || data.orgName}
           onRoleUpdate={() => {
             setIsAssignRoleOpen(false);
             onReset();

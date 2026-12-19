@@ -25,7 +25,7 @@ import { z } from "zod";
 interface AssignRoleProps {
   organizationId: string;
   /** Shown in the dialog body when given. */
-  organizationName?: string;
+  organizationTitle?: string;
   roles: Role[];
   user?: SearchOrganizationUsersResponse_OrganizationUser;
   onRoleUpdate: () => void;
@@ -42,7 +42,7 @@ export const AssignRole = ({
   roles = [],
   user,
   organizationId,
-  organizationName,
+  organizationTitle,
   onRoleUpdate,
   onClose,
 }: AssignRoleProps) => {
@@ -104,10 +104,10 @@ export const AssignRole = ({
           <Dialog.Body>
             <Flex direction="column" gap={7}>
               <Text variant="secondary">
-                {organizationName ? (
+                {organizationTitle ? (
                   <>
                     Taking this action may change the user&apos;s role in{" "}
-                    <Text weight="medium">{organizationName}</Text>, which might
+                    <Text weight="medium">{organizationTitle}</Text>, which might
                     change their access.
                   </>
                 ) : (

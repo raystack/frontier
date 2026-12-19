@@ -27,7 +27,7 @@ export default function UsersView({
   tabs: customTabs,
 }: UsersViewProps = {}) {
   const defaultTabs = useDefaultUserTabs();
-  const tabs = customTabs ?? defaultTabs;
+  const tabs = customTabs?.length ? customTabs : defaultTabs;
 
   if (selectedUserId) {
     const { View: ActiveTab } = getActiveTab(tabs, currentPath);

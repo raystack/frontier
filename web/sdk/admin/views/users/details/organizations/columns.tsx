@@ -14,10 +14,8 @@ export const getRoleLabel = (row: UserOrganization) =>
 
 export const getColumns = ({
   onReset,
-  roleOptions,
 }: {
   onReset: () => void;
-  roleOptions: string[];
 }): DataTableColumnDef<UserOrganization, unknown>[] => [
   {
     // Plain-value accessors below so client-side search, filter and sort see
@@ -51,8 +49,9 @@ export const getColumns = ({
     accessorFn: getRoleLabel,
     header: "Role",
     cell: ({ getValue }) => <Text>{getValue() as string}</Text>,
-    filterType: "multiselect",
-    filterOptions: roleOptions.map(role => ({ label: role, value: role })),
+    // Text filter: a multi-role cell reads "Admin, Viewer", and Apsara's
+    // select filters match the whole cell, so they would miss it.
+    filterType: "string",
     enableColumnFilter: true,
     enableSorting: true,
   },

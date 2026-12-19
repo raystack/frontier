@@ -77,7 +77,7 @@ export const UserDetailsView = ({
         user,
         reset: refetch,
         onNavigate,
-        tabs: tabs ?? defaultTabs,
+        tabs: tabs?.length ? tabs : defaultTabs,
         search: {
           isVisible: isSearchVisible,
           setVisibility: setIsSearchVisible,
