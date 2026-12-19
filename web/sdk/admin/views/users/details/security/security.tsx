@@ -5,7 +5,7 @@ import { BlockUserDialog } from "./block-user";
 import { UserSessions } from "./sessions";
 import styles from "./security.module.css";
 
-export const UserDetailsSecurityContent = () => {
+export const UserSecurityView = () => {
   const { user } = useUser();
 
   const title = `Security | ${user?.email} | Users`;

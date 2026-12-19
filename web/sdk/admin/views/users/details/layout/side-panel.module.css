@@ -27,26 +27,6 @@
   width: 100%;
   height: 100%;
 }
-.dropdown-item {
-  padding: var(--rs-space-1) 0;
-  display: flex;
-  align-items: center;
-}
-.dropdown-menu-trigger {
-  width: 100%;
-  text-align: start;
-  border-radius: var(--rs-radius-2);
-  padding: 0 var(--rs-space-3);
-  height: 32px;
-  cursor: pointer;
-}
-.dropdown-menu-trigger:focus {
-  outline: none;
-}
-.dropdown-menu-trigger:hover,
-.dropdown-menu-trigger:focus-visible {
-  background-color: var(--rs-color-background-base-primary-hover);
-}
 .listLabel{
   min-width: 120px;
 }

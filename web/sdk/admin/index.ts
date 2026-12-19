@@ -10,6 +10,14 @@ export { default as PlansView } from "./views/plans";
 export { default as WebhooksView } from "./views/webhooks/webhooks";
 export { default as PreferencesView } from "./views/preferences/PreferencesView";
 export { default as UsersView } from "./views/users/UsersView";
+export {
+  UserDetailsView,
+  type UserDetailsViewProps,
+} from "./views/users/details/user-details";
+export { UserOrganizationsView } from "./views/users/details/organizations";
+export { UserSecurityView } from "./views/users/details/security";
+export { useUserTabs, type UserTab } from "./views/users/details/tabs";
+export { useUser } from "./views/users/details/user-context";
 export { OrganizationListView, type OrganizationListViewProps } from "./views/organizations/list";
 export {
   OrganizationDetailsView,

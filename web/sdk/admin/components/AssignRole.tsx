@@ -24,6 +24,8 @@ import { z } from "zod";
 
 interface AssignRoleProps {
   organizationId: string;
+  /** Shown in the dialog body when given. */
+  organizationTitle?: string;
   roles: Role[];
   user?: SearchOrganizationUsersResponse_OrganizationUser;
   onRoleUpdate: () => void;
@@ -40,6 +42,7 @@ export const AssignRole = ({
   roles = [],
   user,
   organizationId,
+  organizationTitle,
   onRoleUpdate,
   onClose,
 }: AssignRoleProps) => {
@@ -101,8 +104,15 @@ export const AssignRole = ({
           <Dialog.Body>
             <Flex direction="column" gap={7}>
               <Text variant="secondary">
-                Taking this action may result in changes in the role which might
-                lead to changes in access of the user.
+                {organizationTitle ? (
+                  <>
+                    Taking this action may change the user&apos;s role in{" "}
+                    <Text weight="medium">{organizationTitle}</Text>, which might
+                    change their access.
+                  </>
+                ) : (
+                  "Taking this action may result in changes in the role which might lead to changes in access of the user."
+                )}
               </Text>
               <Radio.Group
                 value={selectedRoleId}
