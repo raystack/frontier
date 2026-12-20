@@ -1,6 +1,7 @@
 package v1beta1connect
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -194,7 +195,7 @@ func (h *ConnectHandler) ExportAuditRecords(ctx context.Context, request *connec
 		}
 	}
 	// Stream the data using io.Reader
-	return streamReaderInChunks(reader, contentType, stream)
+	return streamReaderInChunks(io.MultiReader(bytes.NewReader(exportHeading(requestQuery)), reader), contentType, stream)
 }
 
 func TransformAuditRecordToPB(record auditrecord.AuditRecord) (*frontierv1beta1.CreateAuditRecordResponse, error) {
