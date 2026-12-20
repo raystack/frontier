@@ -5,32 +5,30 @@ import {
   Text,
   Separator,
   IconButton,
-  Spinner,
 } from "@raystack/apsara";
 import { OrganizationIcon } from "@raystack/apsara/icons";
 import styles from "../../../components/navbar.module.css";
-import {
-  DownloadIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-} from "@radix-ui/react-icons";
+import { MagnifyingGlassIcon, PlusIcon } from "@radix-ui/react-icons";
 import React, { useState } from "react";
+import type { RQLExportRequest } from "@raystack/proton/frontier";
 import { useTerminology } from "../../../hooks/useTerminology";
+import { ExportCsvButton } from "../../../components/ExportCsvButton";
 
 interface OrganizationsNavabarProps {
   searchQuery?: string;
   openCreatePanel: () => void;
-  onExportCsv?: () => Promise<void>;
+  exportQuery: RQLExportRequest;
+  onExportCsv?: (query: RQLExportRequest) => Promise<void>;
 }
 
 export const OrganizationsNavabar = ({
   searchQuery,
   openCreatePanel,
+  exportQuery,
   onExportCsv,
 }: OrganizationsNavabarProps) => {
   const t = useTerminology();
   const [showSearch, setShowSearch] = useState(searchQuery ? true : false);
-  const [isDownloading, setIsDownloading] = useState(false);
 
   function toggleSearch() {
     setShowSearch((prev) => !prev);
@@ -40,18 +38,6 @@ export const OrganizationsNavabar = ({
     const value = e.target.value;
     if (!value) {
       setShowSearch(false);
-    }
-  }
-
-  async function onDownloadClick() {
-    if (!onExportCsv) return;
-    try {
-      setIsDownloading(true);
-      await onExportCsv();
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsDownloading(false);
     }
   }
 
@@ -94,15 +80,11 @@ export const OrganizationsNavabar = ({
           </>
         )}
         {onExportCsv ? (
-          <IconButton
-            size={3}
-            aria-label="Download"
+          <ExportCsvButton
+            query={exportQuery}
+            onExport={onExportCsv}
             data-test-id="admin-download-organization-list-btn"
-            onClick={onDownloadClick}
-            disabled={isDownloading}
-          >
-            {isDownloading ? <Spinner /> : <DownloadIcon />}
-          </IconButton>
+          />
         ) : null}
       </Flex>
     </nav>

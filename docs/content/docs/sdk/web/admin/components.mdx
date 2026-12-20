@@ -21,7 +21,7 @@ Displays a paginated, searchable list of users. When a `selectedUserId` is provi
 | --- | --- | --- | --- |
 | `selectedUserId` | `string` | No | When set, shows the detail view for this user. |
 | `onCloseDetail` | `() => void` | No | Called when the detail view is closed. |
-| `onExportUsers` | `() => Promise<void>` | No | Called when the user clicks the export button. |
+| `onExportUsers` | `(query: RQLExportRequest) => Promise<void>` | No | Called when the export button is clicked. Receives the current filters, search and sort; pass them to the export RPC. |
 | `onNavigateToUser` | `(userId: string) => void` | No | Called when a user row is clicked. |
 
 ### Example
@@ -56,7 +56,7 @@ Displays a paginated, searchable list of organizations with filtering and groupi
 | --- | --- | --- | --- |
 | `appName` | `string` | No | Application name shown in the page title. |
 | `onNavigateToOrg` | `(id: string) => void` | No | Called when an organization row is clicked. |
-| `onExportCsv` | `() => Promise<void>` | No | Called when the export button is clicked. |
+| `onExportCsv` | `(query: RQLExportRequest) => Promise<void>` | No | Called when the export button is clicked. Receives the current filters, search and sort; pass them to the export RPC. |
 | `organizationTypes` | `string[]` | No | List of organization types for filtering. |
 | `appUrl` | `string` | No | Base URL of the application. |
 | `countries` | `string[]` | No | List of countries for filtering. |
@@ -306,7 +306,7 @@ Displays a paginated, searchable list of audit log records with filtering and gr
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `appName` | `string` | No | Application name shown in the page title. |
-| `onExportCsv` | `(query: RQLRequest) => Promise<void>` | No | Called when the export button is clicked. Receives the current query. |
+| `onExportCsv` | `(query: RQLExportRequest) => Promise<void>` | No | Called when the export button is clicked. Receives the current filters, search and sort; pass them to the export RPC. |
 | `onNavigate` | `(path: string) => void` | No | Called for navigation actions within audit logs. |
 
 ### Example
@@ -330,6 +330,7 @@ Displays a paginated list of invoices.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `appName` | `string` | No | Application name shown in the page title. |
+| `onExportCsv` | `(query: RQLExportRequest) => Promise<void>` | No | Called when the export button is clicked. Receives the current filters, search and sort; pass them to the export RPC. |
 
 ### Example
 

@@ -4,7 +4,7 @@ import {
   EmptyState,
   Flex,
 } from "@raystack/apsara";
-import { useEffect, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Navbar from "./navbar";
 import styles from "./audit-logs.module.css";
 import { getColumns } from "./columns";
@@ -14,7 +14,7 @@ import { useInfiniteQuery } from "@connectrpc/connect-query";
 import {
   AdminServiceQueries,
   AuditRecord,
-  RQLRequest,
+  type RQLExportRequest,
 } from "@raystack/proton/frontier";
 import {
   getConnectNextPageParam,
@@ -22,8 +22,6 @@ import {
 } from "~/utils/connect-pagination";
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
 import SidePanelDetails from "./sidepanel-details";
-import { useQueryClient } from "@tanstack/react-query";
-import { AUDIT_LOG_QUERY_KEY } from "./util";
 import { useTerminology } from "../../hooks/useTerminology";
 import { useLoadMore } from "~/admin/hooks/useLoadMore";
 import { useServerTableQuery } from "~/admin/hooks/useServerTableQuery";
@@ -59,27 +57,22 @@ export type AuditLogsViewProps = {
   /** App name displayed in the page title. */
   appName?: string;
   /** Callback to export audit logs as CSV with the current query filters applied. */
-  onExportCsv?: (query: RQLRequest) => Promise<void>;
+  onExportCsv?: (query: RQLExportRequest) => Promise<void>;
   /** Navigate to a link in an audit entry (e.g. org/user page). `state` carries the org id. */
   onNavigate?: (path: string, state?: { orgId?: string }) => void;
 };
 
 export default function AuditLogsView({ appName, onExportCsv, onNavigate }: AuditLogsViewProps = {}) {
   const t = useTerminology();
-  const queryClient = useQueryClient();
   const {
     tableQuery,
     rqlQuery,
+    exportQuery,
     onTableQueryChange,
   } = useServerTableQuery({
     defaultSort: DEFAULT_SORT,
     transformOptions: TRANSFORM_OPTIONS,
   });
-
-  /* The navbar's CSV export reads the live request off this key. */
-  useEffect(() => {
-    queryClient.setQueryData(AUDIT_LOG_QUERY_KEY, rqlQuery);
-  }, [queryClient, rqlQuery]);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [selectedAuditLog, setSelectedAuditLog] = useState<AuditRecord | null>(
     null,
@@ -177,7 +170,11 @@ export default function AuditLogsView({ appName, onExportCsv, onNavigate }: Audi
         onLoadMore={handleLoadMore}
         onRowClick={onRowClick}>
         <Flex direction="column" style={{ width: "100%" }}>
-          <Navbar searchQuery={tableQuery.search} onExportCsv={onExportCsv} />
+          <Navbar
+            searchQuery={tableQuery.search}
+            exportQuery={exportQuery}
+            onExportCsv={onExportCsv}
+          />
           <DataTable.Toolbar />
           <Flex className={styles["table-content-container"]}>
             <DataTable.VirtualizedContent

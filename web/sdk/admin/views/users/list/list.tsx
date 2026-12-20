@@ -6,7 +6,11 @@ import { getColumns } from "./columns";
 import { PageTitle } from "../../../components/PageTitle";
 import UserIcon from "../../../assets/icons/UsersIcon";
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import { AdminServiceQueries, type User } from "@raystack/proton/frontier";
+import {
+  AdminServiceQueries,
+  type RQLExportRequest,
+  type User,
+} from "@raystack/proton/frontier";
 import {
   getConnectNextPageParam,
   getGroupCountMapFromFirstPage,
@@ -34,7 +38,7 @@ const NoUsers = () => {
 const DEFAULT_SORT: DataTableSort = { name: 'createdAt', order: 'desc' };
 
 interface UsersListProps {
-  onExportUsers?: () => Promise<void>;
+  onExportUsers?: (query: RQLExportRequest) => Promise<void>;
   onNavigateToUser?: (userId: string) => void;
 }
 
@@ -43,6 +47,7 @@ export const UsersList = ({ onExportUsers, onNavigateToUser }: UsersListProps) =
   const {
     tableQuery,
     rqlQuery: query,
+    exportQuery,
     onTableQueryChange,
   } = useServerTableQuery({
     defaultSort: DEFAULT_SORT,
@@ -133,7 +138,11 @@ export const UsersList = ({ onExportUsers, onNavigateToUser }: UsersListProps) =
         onLoadMore={handleLoadMore}
         onRowClick={onRowClick}>
         <Flex direction="column" style={{ width: "100%" }}>
-          <Navbar searchQuery={tableQuery.search} onExportUsers={onExportUsers} />
+          <Navbar
+            searchQuery={tableQuery.search}
+            exportQuery={exportQuery}
+            onExportUsers={onExportUsers}
+          />
           <DataTable.Toolbar />
           <DataTable.VirtualizedContent
             classNames={{
