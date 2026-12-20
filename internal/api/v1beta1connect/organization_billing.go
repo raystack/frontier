@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/raystack/frontier/core/aggregates/orgbilling"
 	"github.com/raystack/frontier/internal/store/postgres"
+	"github.com/raystack/frontier/pkg/utils"
 	frontierv1beta1 "github.com/raystack/frontier/proto/v1beta1"
 	"github.com/raystack/salt/rql"
 	"google.golang.org/genproto/googleapis/api/httpbody"
@@ -60,10 +61,20 @@ func (h *ConnectHandler) SearchOrganizations(ctx context.Context, request *conne
 }
 
 func (h *ConnectHandler) ExportOrganizations(ctx context.Context, request *connect.Request[frontierv1beta1.ExportOrganizationsRequest], stream *connect.ServerStream[httpbody.HttpBody]) error {
-	orgBillingDataBytes, contentType, err := h.orgBillingService.Export(ctx)
+	rqlQuery, err := utils.TransformExportProtoToRQL(request.Msg.GetQuery(), orgbilling.AggregatedOrganization{})
 	if err != nil {
-		if errors.Is(err, orgbilling.ErrNoContent) {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("no data to export: %v", err))
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to read rql query: %v", err))
+	}
+
+	err = rql.ValidateQuery(rqlQuery, orgbilling.AggregatedOrganization{})
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to validate rql query: %v", err))
+	}
+
+	orgBillingDataBytes, contentType, err := h.orgBillingService.Export(ctx, rqlQuery)
+	if err != nil {
+		if errors.Is(err, postgres.ErrBadInput) {
+			return connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		return connect.NewError(connect.CodeInternal, fmt.Errorf("ExportOrganizations.Export: %w", err))
 	}

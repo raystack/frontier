@@ -99,7 +99,7 @@ type EntitlementService interface {
 
 type OrgBillingService interface {
 	Search(ctx context.Context, query *rql.Query) (orgbilling.OrgBilling, error)
-	Export(ctx context.Context) ([]byte, string, error)
+	Export(ctx context.Context, query *rql.Query) ([]byte, string, error)
 }
 
 type MetaSchemaService interface {
