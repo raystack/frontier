@@ -384,7 +384,10 @@ func (r BillingInvoiceRepository) prepareDataQuery(rqlQuery *rql.Query) (string,
 
 	// Apply filters
 	for _, filter := range rqlQuery.Filters {
-		query = r.addFilter(query, filter)
+		var err error
+		if query, err = r.addFilter(query, filter); err != nil {
+			return "", nil, err
+		}
 	}
 
 	// Apply search
@@ -427,19 +430,41 @@ func (r BillingInvoiceRepository) buildBaseQuery() *goqu.SelectDataset {
 		)
 }
 
-func (r BillingInvoiceRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) *goqu.SelectDataset {
-	field := TABLE_BILLING_INVOICES + "." + filter.Name
+func (r BillingInvoiceRepository) addFilter(query *goqu.SelectDataset, filter rql.Filter) (*goqu.SelectDataset, error) {
+	filterColumns := map[string]string{
+		"id":           TABLE_BILLING_INVOICES + ".id",
+		"amount":       TABLE_BILLING_INVOICES + ".amount",
+		"currency":     TABLE_BILLING_INVOICES + ".currency",
+		"state":        TABLE_BILLING_INVOICES + ".state",
+		"invoice_link": TABLE_BILLING_INVOICES + ".hosted_url",
+		"created_at":   TABLE_BILLING_INVOICES + ".created_at",
+		"org_id":       TABLE_ORGANIZATIONS + ".id",
+		"org_name":     TABLE_ORGANIZATIONS + ".name",
+		"org_title":    TABLE_ORGANIZATIONS + ".title",
+	}
+	field, allowed := filterColumns[filter.Name]
+	if !allowed {
+		return nil, fmt.Errorf("%w: filtering not allowed on field: %s", invoice.ErrBadInput, filter.Name)
+	}
 
+	asText := goqu.Cast(goqu.I(field), "TEXT")
 	switch filter.Operator {
 	case "empty":
-		return query.Where(goqu.Or(goqu.I(field).IsNull(), goqu.I(field).Eq("")))
+		return query.Where(goqu.Or(asText.IsNull(), asText.Eq(""))), nil
 	case "notempty":
-		return query.Where(goqu.And(goqu.I(field).IsNotNull(), goqu.I(field).Neq("")))
-	case "like", "notlike":
-		value := "%" + filter.Value.(string) + "%"
-		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: value}})
+		return query.Where(goqu.And(asText.IsNotNull(), asText.Neq(""))), nil
+	case "like":
+		return query.Where(asText.Like("%" + filter.Value.(string) + "%")), nil
+	case "notlike":
+		return query.Where(asText.NotLike("%" + filter.Value.(string) + "%")), nil
+	case "ilike":
+		return query.Where(asText.ILike(filter.Value)), nil
+	case "notilike":
+		return query.Where(asText.NotILike(filter.Value)), nil
+	case "in", "notin":
+		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: strings.Split(filter.Value.(string), ",")}}), nil
 	default:
-		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: filter.Value}})
+		return query.Where(goqu.Ex{field: goqu.Op{filter.Operator: filter.Value}}), nil
 	}
 }
 
@@ -477,7 +502,7 @@ func (r BillingInvoiceRepository) addSort(query *goqu.SelectDataset, sorts []rql
 	for _, sort := range sorts {
 		field, allowed := allowedSortFields[sort.Name]
 		if !allowed {
-			return nil, fmt.Errorf("sorting not allowed on field: %s", sort.Name)
+			return nil, fmt.Errorf("%w: sorting not allowed on field: %s", invoice.ErrBadInput, sort.Name)
 		}
 
 		switch sort.Order {

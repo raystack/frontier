@@ -124,7 +124,7 @@ func TestBillingInvoiceRepository_prepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 1,
 			},
-			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND (("billing_invoices"."state" IS NULL) OR ("billing_invoices"."state" = $1))) LIMIT $2 OFFSET $3`,
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ((CAST("billing_invoices"."state" AS TEXT) IS NULL) OR (CAST("billing_invoices"."state" AS TEXT) = $1))) LIMIT $2 OFFSET $3`,
 			wantParams: []any{"", int64(10), int64(1)},
 			wantErr:    false,
 		},
@@ -140,7 +140,7 @@ func TestBillingInvoiceRepository_prepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 1,
 			},
-			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND (("billing_invoices"."state" IS NOT NULL) AND ("billing_invoices"."state" != $1))) LIMIT $2 OFFSET $3`,
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ((CAST("billing_invoices"."state" AS TEXT) IS NOT NULL) AND (CAST("billing_invoices"."state" AS TEXT) != $1))) LIMIT $2 OFFSET $3`,
 			wantParams: []any{"", int64(10), int64(1)},
 			wantErr:    false,
 		},
@@ -157,9 +157,54 @@ func TestBillingInvoiceRepository_prepareDataQuery(t *testing.T) {
 				Limit:  10,
 				Offset: 1,
 			},
-			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ("billing_invoices"."state" LIKE $1)) LIMIT $2 OFFSET $3`,
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND (CAST("billing_invoices"."state" AS TEXT) LIKE $1)) LIMIT $2 OFFSET $3`,
 			wantParams: []any{"%paid%", int64(10), int64(1)},
 			wantErr:    false,
+		},
+		{
+			name: "organization filters use the organization columns",
+			rql: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "org_title", Operator: "eq", Value: "Acme"},
+					{Name: "org_id", Operator: "eq", Value: "9f1c2d3e-0000-0000-0000-000000000000"},
+				},
+			},
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ("organizations"."title" = $1) AND ("organizations"."id" = $2))`,
+			wantParams: []any{"Acme", "9f1c2d3e-0000-0000-0000-000000000000"},
+		},
+		{
+			name: "an invoice link filter uses the hosted url column",
+			rql: &rql.Query{
+				Filters: []rql.Filter{{Name: "invoice_link", Operator: "notempty", Value: ""}},
+			},
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ((CAST("billing_invoices"."hosted_url" AS TEXT) IS NOT NULL) AND (CAST("billing_invoices"."hosted_url" AS TEXT) != $1)))`,
+			wantParams: []any{""},
+		},
+		{
+			name: "an in filter takes a comma separated list",
+			rql: &rql.Query{
+				Filters: []rql.Filter{{Name: "state", Operator: "in", Value: "paid,open"}},
+			},
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND ("billing_invoices"."state" IN ($1, $2)))`,
+			wantParams: []any{"paid", "open"},
+		},
+		{
+			name: "string operators on a uuid column compare it as text",
+			rql: &rql.Query{
+				Filters: []rql.Filter{
+					{Name: "org_id", Operator: "like", Value: "9f1c"},
+					{Name: "org_title", Operator: "ilike", Value: "%acme%"},
+				},
+			},
+			wantSQL:    `SELECT "billing_invoices"."id" AS "id", "billing_invoices"."amount" AS "amount", "billing_invoices"."currency" AS "currency", "billing_invoices"."state" AS "state", "billing_invoices"."hosted_url" AS "hosted_url", "billing_invoices"."created_at" AS "created_at", "organizations"."id" AS "org_id", "organizations"."name" AS "org_name", "organizations"."title" AS "org_title" FROM "billing_invoices" INNER JOIN "billing_customers" ON ("billing_invoices"."customer_id" = "billing_customers"."id") INNER JOIN "organizations" ON ("billing_customers"."org_id" = "organizations"."id") WHERE (("billing_invoices"."deleted_at" IS NULL) AND ("billing_customers"."deleted_at" IS NULL) AND ("organizations"."deleted_at" IS NULL) AND (CAST("organizations"."id" AS TEXT) LIKE $1) AND (CAST("organizations"."title" AS TEXT) ILIKE $2))`,
+			wantParams: []any{"%9f1c%", "%acme%"},
+		},
+		{
+			name: "a filter on a field the store does not filter is rejected",
+			rql: &rql.Query{
+				Filters: []rql.Filter{{Name: "customer_id", Operator: "eq", Value: "x"}},
+			},
+			wantErr: true,
 		},
 	}
 
