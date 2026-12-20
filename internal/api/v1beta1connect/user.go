@@ -685,11 +685,21 @@ func transformUserToPB(usr user.User) (*frontierv1beta1.User, error) {
 func (h *ConnectHandler) ExportUsers(ctx context.Context, request *connect.Request[frontierv1beta1.ExportUsersRequest], stream *connect.ServerStream[httpbody.HttpBody]) error {
 	errorLogger := NewErrorLogger()
 
-	userDataBytes, contentType, err := h.userService.Export(ctx)
+	rqlQuery, err := utils.TransformExportProtoToRQL(request.Msg.GetQuery(), user.SearchFields{})
 	if err != nil {
-		if errors.Is(err, user.ErrNoUsersFound) {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to read rql query: %v", err))
+	}
+
+	err = rql.ValidateQuery(rqlQuery, user.SearchFields{})
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to validate rql query: %v", err))
+	}
+
+	userDataBytes, contentType, err := h.userService.Export(ctx, rqlQuery)
+	if err != nil {
+		if errors.Is(err, postgres.ErrBadInput) {
 			errorLogger.LogServiceError(ctx, request, "ExportUsers.Export", err)
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("no data to export: %v", err))
+			return connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		return connect.NewError(connect.CodeInternal, fmt.Errorf("ExportUsers: %w", err))
 	}

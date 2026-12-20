@@ -372,14 +372,10 @@ type CSVExport struct {
 	CreatedAt string `csv:"Joined At"`
 }
 
-func (s Service) Export(ctx context.Context) ([]byte, string, error) {
-	userData, err := s.repository.Search(ctx, &rql.Query{})
+func (s Service) Export(ctx context.Context, query *rql.Query) ([]byte, string, error) {
+	userData, err := s.repository.Search(ctx, query)
 	if err != nil {
 		return nil, "", err
-	}
-
-	if len(userData.Users) == 0 {
-		return nil, "", ErrNoUsersFound
 	}
 
 	// Create a buffer to write CSV data
@@ -387,9 +383,7 @@ func (s Service) Export(ctx context.Context) ([]byte, string, error) {
 	writer := csv.NewWriter(&buf)
 
 	// Write headers
-	csvExport := NewCSVExport(userData.Users[0])
-	headers := csvExport.GetHeaders()
-	if err := writer.Write(headers); err != nil {
+	if err := writer.Write(CSVExport{}.GetHeaders()); err != nil {
 		return nil, "", err
 	}
 
