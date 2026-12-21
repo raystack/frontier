@@ -1,4 +1,4 @@
-import { InvoicesView } from "@raystack/frontier/admin";
+import { InvoicesView, toExportFileName } from "@raystack/frontier/admin";
 import { useCallback } from "react";
 import type { RQLExportRequest } from "@raystack/proton/frontier";
 import { clients } from "~/connect/clients";
@@ -11,7 +11,7 @@ export default function InvoicesPage() {
     await exportCsvFromStream(
       adminClient.exportInvoices,
       { query },
-      "invoices.csv",
+      toExportFileName("invoices.csv", query),
     );
   }, []);
 

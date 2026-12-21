@@ -45,6 +45,7 @@ export {
   transformDataTableQueryToRQLRequest,
   type TransformOptions,
 } from "~/utils/transform-query";
+export { toExportFileName } from "./utils/export";
 export {
   type Config,
   type AdminTerminologyConfig,

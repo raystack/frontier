@@ -1,4 +1,8 @@
-import { UsersView, useAdminPaths } from "@raystack/frontier/admin";
+import {
+  UsersView,
+  toExportFileName,
+  useAdminPaths,
+} from "@raystack/frontier/admin";
 import { useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { clients } from "~/connect/clients";
@@ -14,7 +18,11 @@ export default function UsersPage() {
   const paths = useAdminPaths();
 
   const onExportUsers = useCallback(async (query: RQLExportRequest) => {
-    await exportCsvFromStream(adminClient.exportUsers, { query }, "users.csv");
+    await exportCsvFromStream(
+      adminClient.exportUsers,
+      { query },
+      toExportFileName("users.csv", query),
+    );
   }, []);
 
   const onNavigateToUser = useCallback(

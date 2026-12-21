@@ -11,6 +11,7 @@ import {
   getGroupCountMapFromFirstPage,
   DEFAULT_PAGE_SIZE,
   transformDataTableQueryToRQLRequest,
+  toExportFileName,
 } from "@raystack/frontier/admin";
 ```
 
@@ -123,6 +124,32 @@ const query = transformDataTableQueryToRQLRequest(tableQuery, {
     updatedAt: "updated_at",
   },
 });
+```
+
+---
+
+## `toExportFileName`
+
+Adds `-filtered` to a CSV file name when the export query has a filter or a search, so the downloaded file says it holds only the matching rows. A sort alone does not count. The export button's tooltip uses the same rule.
+
+### Signature
+
+```tsx
+function toExportFileName(fileName: string, query: RQLExportRequest): string;
+```
+
+### Example
+
+```tsx
+import { toExportFileName } from "@raystack/frontier/admin";
+
+<UsersView
+  onExportUsers={async (query) => {
+    // "users-filtered.csv" when the table is filtered, else "users.csv"
+    const fileName = toExportFileName("users.csv", query);
+    await download(adminClient.exportUsers({ query }), fileName);
+  }}
+/>;
 ```
 
 ---

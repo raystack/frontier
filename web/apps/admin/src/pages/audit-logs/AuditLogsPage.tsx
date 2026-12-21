@@ -1,4 +1,4 @@
-import { AuditLogsView } from "@raystack/frontier/admin";
+import { AuditLogsView, toExportFileName } from "@raystack/frontier/admin";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { clients } from "~/connect/clients";
@@ -13,7 +13,7 @@ export default function AuditLogsPage() {
     await exportCsvFromStream(
       adminClient.exportAuditRecords,
       { query },
-      "audit-logs.csv",
+      toExportFileName("audit-logs.csv", query),
     );
   }, []);
   const onNavigate = useCallback(

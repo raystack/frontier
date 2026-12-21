@@ -1,5 +1,6 @@
 import {
   OrganizationListView,
+  toExportFileName,
   useAdminPaths,
 } from "@raystack/frontier/admin";
 import { useCallback, useContext, useEffect, useState } from "react";
@@ -37,7 +38,7 @@ export default function OrganizationListPage() {
     await exportCsvFromStream(
       adminClient.exportOrganizations,
       { query },
-      "organizations.csv",
+      toExportFileName("organizations.csv", query),
     );
   }, []);
 
