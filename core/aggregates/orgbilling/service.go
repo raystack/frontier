@@ -3,7 +3,6 @@ package orgbilling
 import (
 	"bytes"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"reflect"
 
 	"github.com/raystack/frontier/core/organization"
+	"github.com/raystack/frontier/pkg/csvsafe"
 	"github.com/raystack/salt/rql"
 )
 
@@ -151,7 +151,7 @@ func (s Service) Export(ctx context.Context) ([]byte, string, error) {
 
 	// Create a buffer to write CSV data
 	var buf bytes.Buffer
-	writer := csv.NewWriter(&buf)
+	writer := csvsafe.NewWriter(&buf)
 
 	// Write headers
 	if len(orgBillingData.Organizations) > 0 {

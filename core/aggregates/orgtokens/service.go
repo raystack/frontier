@@ -3,13 +3,13 @@ package orgtokens
 import (
 	"bytes"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
 	"time"
 
+	"github.com/raystack/frontier/pkg/csvsafe"
 	"github.com/raystack/salt/rql"
 )
 
@@ -124,7 +124,7 @@ func (s Service) Export(ctx context.Context, orgID string) ([]byte, string, erro
 
 	// Create a buffer to write CSV data
 	var buf bytes.Buffer
-	writer := csv.NewWriter(&buf)
+	writer := csvsafe.NewWriter(&buf)
 
 	// Write headers
 	csvExport := NewCSVExport(orgTokensData.Tokens[0])

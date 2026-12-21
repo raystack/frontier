@@ -3,7 +3,6 @@ package user
 import (
 	"bytes"
 	"context"
-	"encoding/csv"
 	"fmt"
 	"net/mail"
 	"reflect"
@@ -19,6 +18,7 @@ import (
 	"github.com/raystack/frontier/core/relation"
 	"github.com/raystack/frontier/internal/bootstrap/schema"
 	pkgAuditRecord "github.com/raystack/frontier/pkg/auditrecord"
+	"github.com/raystack/frontier/pkg/csvsafe"
 	"github.com/raystack/frontier/pkg/errors"
 	"github.com/raystack/frontier/pkg/str"
 )
@@ -384,7 +384,7 @@ func (s Service) Export(ctx context.Context) ([]byte, string, error) {
 
 	// Create a buffer to write CSV data
 	var buf bytes.Buffer
-	writer := csv.NewWriter(&buf)
+	writer := csvsafe.NewWriter(&buf)
 
 	// Write headers
 	csvExport := NewCSVExport(userData.Users[0])
