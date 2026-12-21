@@ -28,6 +28,8 @@ import {
   OrganizationTokensView,
   OrganizationApisView,
   OrganizationPatView,
+  UserOrganizationsView,
+  UserSecurityView,
 } from "@raystack/frontier/admin";
 
 // Lazily-loaded route pages — each becomes its own async chunk, so the heavy
@@ -43,6 +45,7 @@ const WebhooksPage = lazy(() => import("./pages/webhooks/WebhooksPage"));
 const OrganizationListPage = lazy(() => import("./pages/organizations/list"));
 const OrganizationDetailsPage = lazy(() => import("./pages/organizations/details"));
 const UsersPage = lazy(() => import("./pages/users/UsersPage"));
+const UserDetailsPage = lazy(() => import("./pages/users/details"));
 const InvoicesPage = lazy(() => import("./pages/invoices/InvoicesPage"));
 const AuditLogsPage = lazy(() => import("./pages/audit-logs/AuditLogsPage"));
 
@@ -83,10 +86,11 @@ export default memo(function AppRoutes() {
         </Route>
         <Route path={paths.users}>
           <Route index element={<UsersPage />} />
-          <Route path=":userId">
-            {/* Security is the default tab */}
-            <Route index element={<Navigate to="security" replace />} />
-            <Route path="security" element={<UsersPage />} />
+          <Route path=":userId" element={<UserDetailsPage />}>
+            {/* Organizations is the default tab */}
+            <Route index element={<Navigate to={paths.organizations} replace />} />
+            <Route path={paths.organizations} element={<UserOrganizationsView />} />
+            <Route path="security" element={<UserSecurityView />} />
           </Route>
         </Route>
 

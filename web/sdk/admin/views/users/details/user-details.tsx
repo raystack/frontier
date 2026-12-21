@@ -1,39 +1,38 @@
 import { Flex, EmptyState, Spinner } from "@raystack/apsara";
+import { type ReactNode, useState } from "react";
 import { PageTitle } from "../../../components/PageTitle";
 import UserIcon from "../../../assets/icons/UsersIcon";
 import { UserDetailsLayout } from "./layout";
 import { UserProvider } from "./user-context";
 import { useQuery } from "@connectrpc/connect-query";
-import type { User } from "@raystack/proton/frontier";
 import { FrontierServiceQueries } from "@raystack/proton/frontier";
-import { UserDetailsSecurityContent } from "./security/security";
 import { useTerminology } from "../../../hooks/useTerminology";
+import { type UserTab, useDefaultUserTabs } from "./tabs";
 
-interface UserDetailContentProps {
-  user: User;
-  refetch: () => void;
+export type UserDetailsViewProps = {
+  /** The user ID, typically from route params (e.g. `useParams`). */
+  userId: string;
+  /** Current browser path (e.g. `location.pathname`) for highlighting active nav tabs. */
   currentPath?: string;
+  /** Navigation for tabs, breadcrumbs and row clicks. */
   onNavigate?: (path: string) => void;
-}
-
-export const UserDetailContent = ({ user, refetch, currentPath, onNavigate }: UserDetailContentProps) => {
-  return (
-    <UserProvider value={{ user, reset: refetch }}>
-      <UserDetailsLayout currentPath={currentPath} onNavigate={onNavigate}>
-        <UserDetailsSecurityContent />
-      </UserDetailsLayout>
-    </UserProvider>
-  );
+  /** Navbar tabs in display order; defaults to the built-in tabs. */
+  tabs?: UserTab[];
+  /** The active tab, e.g. `UserOrganizationsView` or `UserSecurityView`. */
+  children?: ReactNode;
 };
 
-interface UserDetailsByUserIdProps {
-  userId: string;
-  currentPath?: string;
-  onNavigate?: (path: string) => void;
-}
-
-export const UserDetailsByUserId = ({ userId, currentPath, onNavigate }: UserDetailsByUserIdProps) => {
+export const UserDetailsView = ({
+  userId,
+  currentPath,
+  onNavigate,
+  tabs,
+  children,
+}: UserDetailsViewProps) => {
   const t = useTerminology();
+  const defaultTabs = useDefaultUserTabs();
+  const [isSearchVisible, setIsSearchVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const { data, isLoading, refetch } = useQuery(
     FrontierServiceQueries.getUser,
     { id: userId },
@@ -72,5 +71,23 @@ export const UserDetailsByUserId = ({ userId, currentPath, onNavigate }: UserDet
     );
   }
 
-  return <UserDetailContent user={user} refetch={refetch} currentPath={currentPath} onNavigate={onNavigate} />;
+  return (
+    <UserProvider
+      value={{
+        user,
+        reset: refetch,
+        onNavigate,
+        tabs: tabs?.length ? tabs : defaultTabs,
+        search: {
+          isVisible: isSearchVisible,
+          setVisibility: setIsSearchVisible,
+          query: searchQuery,
+          onChange: setSearchQuery,
+        },
+      }}>
+      <UserDetailsLayout currentPath={currentPath} onNavigate={onNavigate}>
+        {children}
+      </UserDetailsLayout>
+    </UserProvider>
+  );
 };
