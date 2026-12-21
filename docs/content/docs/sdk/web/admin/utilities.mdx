@@ -11,7 +11,7 @@ import {
   getGroupCountMapFromFirstPage,
   DEFAULT_PAGE_SIZE,
   transformDataTableQueryToRQLRequest,
-  toExportFileName,
+  isQueryEmpty,
 } from "@raystack/frontier/admin";
 ```
 
@@ -128,25 +128,24 @@ const query = transformDataTableQueryToRQLRequest(tableQuery, {
 
 ---
 
-## `toExportFileName`
+## `isQueryEmpty`
 
-Adds `-filtered` to a CSV file name when the export query has a filter or a search, so the downloaded file says it holds only the matching rows. A sort alone does not count. The export button's tooltip uses the same rule.
+Returns `true` when a query has no filters and no search. Sort and pagination do not count, because they do not change which rows match. It takes an `RQLRequest` or an `RQLExportRequest`. The export buttons use it to choose between "Export all as CSV" and "Export filtered list as CSV".
 
 ### Signature
 
 ```tsx
-function toExportFileName(fileName: string, query: RQLExportRequest): string;
+function isQueryEmpty(query: Pick<RQLRequest, "filters" | "search">): boolean;
 ```
 
 ### Example
 
 ```tsx
-import { toExportFileName } from "@raystack/frontier/admin";
+import { isQueryEmpty } from "@raystack/frontier/admin";
 
 <UsersView
   onExportUsers={async (query) => {
-    // "users-filtered.csv" when the table is filtered, else "users.csv"
-    const fileName = toExportFileName("users.csv", query);
+    const fileName = isQueryEmpty(query) ? "users.csv" : "users-filtered.csv";
     await download(adminClient.exportUsers({ query }), fileName);
   }}
 />;

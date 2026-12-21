@@ -1,13 +1,12 @@
 import {
   OrganizationListView,
-  toExportFileName,
   useAdminPaths,
 } from "@raystack/frontier/admin";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "~/contexts/App";
 import { clients } from "~/connect/clients";
-import { exportCsvFromStream } from "~/utils/helper";
+import { exportCsvFromStream, toExportFileName } from "~/utils/helper";
 import type { RQLExportRequest } from "@raystack/proton/frontier";
 
 const adminClient = clients.admin({ useBinary: true });

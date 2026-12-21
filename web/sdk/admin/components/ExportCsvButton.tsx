@@ -2,7 +2,7 @@ import { IconButton, Spinner, Tooltip, toastManager } from "@raystack/apsara";
 import { DownloadIcon } from "@radix-ui/react-icons";
 import { useState } from "react";
 import type { RQLExportRequest } from "@raystack/proton/frontier";
-import { isFilteredExport } from "../utils/export";
+import { isQueryEmpty } from "../utils/query";
 
 interface ExportCsvButtonProps {
   query: RQLExportRequest;
@@ -16,9 +16,9 @@ export const ExportCsvButton = ({
   "data-test-id": testId,
 }: ExportCsvButtonProps) => {
   const [isExporting, setIsExporting] = useState(false);
-  const label = isFilteredExport(query)
-    ? "Export filtered list as CSV"
-    : "Export all as CSV";
+  const label = isQueryEmpty(query)
+    ? "Export all as CSV"
+    : "Export filtered list as CSV";
 
   async function handleExport() {
     try {
