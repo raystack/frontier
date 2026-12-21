@@ -6,7 +6,12 @@ import type { UserTab } from "./tabs";
 interface UserContextType {
   user: User | undefined;
   reset?: () => void;
-  search: SearchConfig;
+  search: SearchConfig & {
+    /** Called with the current query on Enter, or an empty string on clear. */
+    onSubmit?: (query: string) => void;
+    /** Register in an effect and unregister with undefined in its cleanup. */
+    setOnSubmit: (handler: ((query: string) => void) | undefined) => void;
+  };
   onNavigate?: (path: string) => void;
   tabs: UserTab[];
 }
