@@ -138,19 +138,6 @@ Returns `true` when a query has no filters and no search. Sort and pagination do
 function isQueryEmpty(query: Pick<RQLRequest, "filters" | "search">): boolean;
 ```
 
-### Example
-
-```tsx
-import { isQueryEmpty } from "@raystack/frontier/admin";
-
-<UsersView
-  onExportUsers={async (query) => {
-    const fileName = isQueryEmpty(query) ? "users.csv" : "users-filtered.csv";
-    await download(adminClient.exportUsers({ query }), fileName);
-  }}
-/>;
-```
-
 ---
 
 ## `useTerminology`
