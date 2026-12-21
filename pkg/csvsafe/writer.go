@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"io"
 	"strconv"
+	"strings"
 )
 
 type Writer struct {
@@ -30,16 +31,14 @@ func (w *Writer) Error() error {
 	return w.csv.Error()
 }
 
+const formulaStart = "=+-@\t\r"
+
 func Escape(field string) string {
-	if field == "" {
+	if field == "" || !strings.ContainsRune(formulaStart, rune(field[0])) {
 		return field
 	}
-	switch field[0] {
-	case '=', '+', '-', '@', '\t', '\r':
-		if _, err := strconv.ParseFloat(field, 64); err == nil {
-			return field
-		}
-		return "'" + field
+	if _, err := strconv.ParseFloat(field, 64); err == nil {
+		return field
 	}
-	return field
+	return "'" + field
 }
