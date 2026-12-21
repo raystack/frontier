@@ -13,3 +13,7 @@
 .table-action-column {
   width: var(--rs-space-12);
 }
+
+.notice {
+  padding: var(--rs-space-3) var(--rs-space-7);
+}

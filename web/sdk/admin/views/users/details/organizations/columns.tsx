@@ -1,52 +1,42 @@
 import { Avatar, DataTableColumnDef, Flex, Text } from "@raystack/apsara";
-import type { SearchUserOrganizationsResponse_UserOrganization } from "@raystack/proton/frontier";
-import { formatTimestamp, timestampToDate } from "~/admin/utils/connect-timestamp";
+import dayjs from "dayjs";
+import { DATE_FORMAT } from "~/admin/utils/connect-timestamp";
 import { OrganizationActions } from "./organization-actions";
+import type { OrganizationRow, OrganizationRowStatus } from "./use-organization-rows";
 import styles from "./organizations.module.css";
 
-type UserOrganization = SearchUserOrganizationsResponse_UserOrganization;
-
-export const getNameLabel = (row: UserOrganization) =>
-  row.orgTitle || row.orgName || "";
-
-export const getRoleLabel = (row: UserOrganization) =>
-  row.roleTitles?.join(", ") || "-";
+const STATUSES: OrganizationRowStatus[] = ["Member", "Pending", "Expired"];
 
 export const getColumns = ({
   onReset,
+  orgsLabel,
 }: {
   onReset: () => void;
-}): DataTableColumnDef<UserOrganization, unknown>[] => [
+  orgsLabel: string;
+}): DataTableColumnDef<OrganizationRow, unknown>[] => [
   {
-    // Plain-value accessors below so client-side search, filter and sort see
-    // strings and dates instead of proto objects.
     accessorKey: "name",
-    accessorFn: getNameLabel,
     header: "Name",
     classNames: {
       cell: styles["name-column"],
       header: styles["name-column"],
     },
-    cell: ({ row, getValue }) => {
-      const name = getValue() as string;
-      return (
-        <Flex gap={4} align="center">
-          <Avatar
-            src={row.original.orgAvatar}
-            fallback={name?.[0]?.toUpperCase()}
-            radius="full"
-          />
-          <Text>{name || "-"}</Text>
-        </Flex>
-      );
-    },
+    cell: ({ row }) => (
+      <Flex gap={4} align="center">
+        <Avatar
+          src={row.original.avatar}
+          fallback={row.original.name?.[0]?.toUpperCase()}
+          radius="full"
+        />
+        <Text>{row.original.name || "-"}</Text>
+      </Flex>
+    ),
     filterType: "string",
     enableColumnFilter: true,
     enableSorting: true,
   },
   {
     accessorKey: "role",
-    accessorFn: getRoleLabel,
     header: "Role",
     cell: ({ getValue }) => <Text>{getValue() as string}</Text>,
     // Text filter: a multi-role cell reads "Admin, Viewer", and Apsara's
@@ -57,14 +47,40 @@ export const getColumns = ({
   },
   {
     accessorKey: "joinedOn",
-    accessorFn: row => timestampToDate(row.orgJoinedOn),
     header: "Joined On",
-    cell: ({ row }) => (
-      <Text>{formatTimestamp(row.original.orgJoinedOn)}</Text>
-    ),
+    cell: ({ getValue }) => {
+      const date = getValue() as Date | null;
+      return <Text>{date ? dayjs(date).format(DATE_FORMAT) : "-"}</Text>;
+    },
     filterType: "date",
     enableColumnFilter: true,
     enableSorting: true,
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ getValue }) => {
+      const status = getValue() as OrganizationRowStatus;
+      return (
+        <Text variant={status === "Expired" ? "danger" : undefined}>
+          {status}
+        </Text>
+      );
+    },
+    filterType: "select",
+    filterOptions: STATUSES.map(status => ({ label: status, value: status })),
+    enableColumnFilter: true,
+    enableSorting: true,
+  },
+  {
+    // Group-by key only: puts the separator rows between the two lists.
+    accessorKey: "type",
+    header: "Type",
+    cell: () => null,
+    defaultHidden: true,
+    enableGrouping: true,
+    showGroupCount: true,
+    groupLabelsMap: { membership: orgsLabel, invitation: "Invitations" },
   },
   {
     accessorKey: "actions",
@@ -74,12 +90,13 @@ export const getColumns = ({
       cell: styles["table-action-column"],
     },
     // Menu lives in the row; don't let its clicks open the org.
-    cell: ({ row }) => (
-      <div
-        onClick={e => e.stopPropagation()}
-        data-test-id="admin-user-organization-actions">
-        <OrganizationActions data={row.original} onReset={onReset} />
-      </div>
-    ),
+    cell: ({ row }) =>
+      row.original.membership ? (
+        <div
+          onClick={e => e.stopPropagation()}
+          data-test-id="admin-user-organization-actions">
+          <OrganizationActions data={row.original.membership} onReset={onReset} />
+        </div>
+      ) : null,
   },
 ];

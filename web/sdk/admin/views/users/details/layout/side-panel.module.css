@@ -18,15 +18,6 @@
 .list-header span {
   color: var(--rs-color-foreground-base-primary);
 }
-.loader-header {
-  width: 100%;
-  height: 32px;
-  padding: var(--rs-space-3) 0;
-}
-.loader-header span {
-  width: 100%;
-  height: 100%;
-}
 .listLabel{
   min-width: 120px;
 }
