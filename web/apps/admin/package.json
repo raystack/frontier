@@ -20,7 +20,7 @@
     "@radix-ui/react-icons": "^1.3.0",
     "@raystack/apsara": "^1.1.0",
     "@raystack/frontier": "workspace:^",
-    "@raystack/proton": "0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de",
+    "@raystack/proton": "0.1.0-86af3c7fa4fc8efbc3272507dff9a9f19db124ef",
     "@stitches/react": "^1.2.8",
     "@tanstack/react-query": "^5.90.2",
     "@tanstack/react-query-devtools": "^5.90.2",
