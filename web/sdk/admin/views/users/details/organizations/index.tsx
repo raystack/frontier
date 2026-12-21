@@ -70,7 +70,9 @@ export const UserOrganizationsView = () => {
       defaultSort={{ name: "joinedOn", order: "desc" }}
       onRowClick={onRowClick}>
       <Flex direction="column" className={styles.container}>
-        <PageTitle title={`${orgsLabel} | ${user?.email} | Users`} />
+        <PageTitle
+          title={`${orgsLabel} | ${user?.email} | ${t.user({ plural: true, case: "capital" })}`}
+        />
         <DataTable.Toolbar />
         <DataTable.Content
           classNames={{ root: styles.table }}
