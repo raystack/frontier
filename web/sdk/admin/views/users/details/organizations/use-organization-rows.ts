@@ -18,7 +18,7 @@ import {
 } from "~/admin/utils/connect-timestamp";
 
 export type OrganizationRowType = "membership" | "invitation";
-export type OrganizationRowStatus = "Member" | "Pending" | "Expired";
+export type OrganizationRowStatus = "Joined" | "Pending" | "Expired";
 
 /** One table row: a membership or a pending invitation, in plain values. */
 export interface OrganizationRow {
@@ -99,7 +99,7 @@ export const useOrganizationRows = (user?: User) => {
       avatar: org.orgAvatar,
       role: joinTitles(org.roleTitles || []),
       joinedOn: isNullTimestamp(org.orgJoinedOn) ? null : timestampToDate(org.orgJoinedOn),
-      status: "Member",
+      status: "Joined",
       membership: org,
     }));
 

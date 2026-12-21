@@ -5,7 +5,7 @@ import { OrganizationActions } from "./organization-actions";
 import type { OrganizationRow, OrganizationRowStatus } from "./use-organization-rows";
 import styles from "./organizations.module.css";
 
-const STATUSES: OrganizationRowStatus[] = ["Member", "Pending", "Expired"];
+const STATUSES: OrganizationRowStatus[] = ["Joined", "Pending", "Expired"];
 
 export const getColumns = ({
   onReset,
