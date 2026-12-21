@@ -42,7 +42,6 @@ const DEFAULT_SORT: DataTableSort = { name: "createdAt", order: "desc" };
 export type InvoicesViewProps = {
   /** App name displayed in the page title. */
   appName?: string;
-  /** Callback to export invoices as CSV. Shown in navbar when provided. Receives the current filters, search and sort. */
   onExportCsv?: (query: RQLExportRequest) => Promise<void>;
 };
 
