@@ -1,5 +1,5 @@
 import { Flex, EmptyState, Spinner } from "@raystack/apsara";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { PageTitle } from "../../../components/PageTitle";
 import UserIcon from "../../../assets/icons/UsersIcon";
 import { UserDetailsLayout } from "./layout";
@@ -33,15 +33,18 @@ export const UserDetailsView = ({
   const defaultTabs = useDefaultUserTabs();
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [onSearchSubmit, setOnSearchSubmit] = useState<
+  const onSearchSubmit = useRef<
     ((query: string) => void) | undefined
-  >();
+  >(undefined);
   const setSearchSubmitHandler = useCallback(
     (handler: ((query: string) => void) | undefined) => {
-      setOnSearchSubmit(() => handler);
+      onSearchSubmit.current = handler;
     },
     [],
   );
+  const submitSearch = useCallback((query: string) => {
+    onSearchSubmit.current?.(query);
+  }, []);
   const { data, isLoading, refetch } = useQuery(
     FrontierServiceQueries.getUser,
     { id: userId },
@@ -92,7 +95,7 @@ export const UserDetailsView = ({
           setVisibility: setIsSearchVisible,
           query: searchQuery,
           onChange: setSearchQuery,
-          onSubmit: onSearchSubmit,
+          onSubmit: submitSearch,
           setOnSubmit: setSearchSubmitHandler,
         },
       }}>

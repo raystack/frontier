@@ -1,18 +1,22 @@
 import { jest } from '@jest/globals';
 import * as React from 'react';
 
-const setSubmitState = jest.fn();
+const setVisibility = jest.fn();
+const setQuery = jest.fn();
 let stateIndex = 0;
 const UserProvider = () => null;
+const submitRef: { current: ((query: string) => void) | undefined } = {
+  current: undefined
+};
 
 jest.unstable_mockModule('react', () => ({
   ...React,
   useCallback: (callback: unknown) => callback,
+  useRef: () => submitRef,
   useState: () => {
     const states = [
-      [false, jest.fn()],
-      ['', jest.fn()],
-      [undefined, setSubmitState]
+      [false, setVisibility],
+      ['', setQuery]
     ];
     return states[stateIndex++];
   }
@@ -46,21 +50,32 @@ jest.unstable_mockModule('../../../hooks/useTerminology', () => ({
 jest.unstable_mockModule('./tabs', () => ({ useDefaultUserTabs: () => [] }));
 
 describe('user details search registration', () => {
-  it('stores and unregisters callbacks without invoking them as state updaters', async () => {
+  it('registers, replaces and unregisters inline callbacks without scheduling a render', async () => {
     const { UserDetailsView } = await import('./user-details');
     stateIndex = 0;
     const element = UserDetailsView({ userId: 'user' });
     expect(element.type).toBe(UserProvider);
-    const { setOnSubmit } = element.props.value.search;
+    const { setOnSubmit, onSubmit } = element.props.value.search;
     const handler = jest.fn();
 
-    setOnSubmit(handler);
+    onSubmit('before');
+    setOnSubmit((query: string) => handler(query));
     expect(handler).not.toHaveBeenCalled();
-    const register = setSubmitState.mock.calls[0][0] as () => unknown;
-    expect(register()).toBe(handler);
+    onSubmit('first');
+    expect(handler).toHaveBeenCalledWith('first');
+
+    const replacement = jest.fn();
+    setOnSubmit(undefined);
+    setOnSubmit((query: string) => replacement(query));
+    onSubmit('second');
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(replacement).toHaveBeenCalledWith('second');
 
     setOnSubmit(undefined);
-    const unregister = setSubmitState.mock.calls[1][0] as () => unknown;
-    expect(unregister()).toBeUndefined();
+    onSubmit('after');
+    expect(replacement).toHaveBeenCalledTimes(1);
+    expect(setVisibility).not.toHaveBeenCalled();
+    expect(setQuery).not.toHaveBeenCalled();
+    expect(stateIndex).toBe(2);
   });
 });
