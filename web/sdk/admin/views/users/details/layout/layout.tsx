@@ -20,7 +20,7 @@ export const UserDetailsLayout = ({ children, currentPath, onNavigate }: UserDet
   return (
     <Flex direction="column" className={styles.page}>
       <UserDetailsNavbar toggleSidePanel={toggleSidePanel} currentPath={currentPath} onNavigate={onNavigate} />
-      <Flex justify="between" style={{ height: "100%" }}>
+      <Flex justify="between" style={{ flex: 1, minHeight: 0 }}>
         <Flex
           className={
             showSidePanel
