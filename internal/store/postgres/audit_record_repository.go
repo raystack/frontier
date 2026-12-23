@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	"encoding/csv"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/raystack/frontier/core/auditrecord"
+	"github.com/raystack/frontier/pkg/csvsafe"
 	"github.com/raystack/frontier/pkg/db"
 	"github.com/raystack/frontier/pkg/utils"
 	"github.com/raystack/salt/rql"
@@ -387,7 +387,7 @@ func (r AuditRecordRepository) generateCursorName() (string, error) {
 // streamCursorToCSV fetches data from cursor in batches and streams as CSV
 func (r AuditRecordRepository) streamCursorToCSV(ctx context.Context, tx *sql.Tx, cursorName string, pw *io.PipeWriter) error {
 	csvBuffer := &bytes.Buffer{}
-	csvWriter := csv.NewWriter(csvBuffer)
+	csvWriter := csvsafe.NewWriter(csvBuffer)
 
 	// Write CSV headers first
 	headers := []string{
@@ -405,7 +405,7 @@ func (r AuditRecordRepository) streamCursorToCSV(ctx context.Context, tx *sql.Tx
 		return fmt.Errorf("failed to write headers: %w", err)
 	}
 	csvBuffer.Reset()
-	csvWriter = csv.NewWriter(csvBuffer)
+	csvWriter = csvsafe.NewWriter(csvBuffer)
 
 	rowCount := 0
 	for {
