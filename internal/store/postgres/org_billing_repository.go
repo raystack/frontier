@@ -349,7 +349,7 @@ func addRQLFiltersInQuery(query *goqu.SelectDataset, rqlInput *rql.Query) (*goqu
 
 	for _, filter := range rqlInput.Filters {
 		if !slices.Contains(supportedFilters, filter.Name) {
-			return nil, fmt.Errorf("%s is not supported in filters", filter.Name)
+			return nil, fmt.Errorf("%w: %s is not supported in filters", ErrBadInput, filter.Name)
 		}
 		datatype, err := rql.GetDataTypeOfField(filter.Name, svc.AggregatedOrganization{})
 		if err != nil {
