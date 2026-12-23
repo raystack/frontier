@@ -202,6 +202,9 @@ const (
 	// AdminServiceSearchInvoicesProcedure is the fully-qualified name of the AdminService's
 	// SearchInvoices RPC.
 	AdminServiceSearchInvoicesProcedure = "/raystack.frontier.v1beta1.AdminService/SearchInvoices"
+	// AdminServiceExportInvoicesProcedure is the fully-qualified name of the AdminService's
+	// ExportInvoices RPC.
+	AdminServiceExportInvoicesProcedure = "/raystack.frontier.v1beta1.AdminService/ExportInvoices"
 	// AdminServiceGetCurrentAdminUserProcedure is the fully-qualified name of the AdminService's
 	// GetCurrentAdminUser RPC.
 	AdminServiceGetCurrentAdminUserProcedure = "/raystack.frontier.v1beta1.AdminService/GetCurrentAdminUser"
@@ -314,6 +317,9 @@ type AdminServiceClient interface {
 	UpdateProspect(context.Context, *connect.Request[v1beta1.UpdateProspectRequest]) (*connect.Response[v1beta1.UpdateProspectResponse], error)
 	DeleteProspect(context.Context, *connect.Request[v1beta1.DeleteProspectRequest]) (*connect.Response[v1beta1.DeleteProspectResponse], error)
 	SearchInvoices(context.Context, *connect.Request[v1beta1.SearchInvoicesRequest]) (*connect.Response[v1beta1.SearchInvoicesResponse], error)
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	ExportInvoices(context.Context, *connect.Request[v1beta1.ExportInvoicesRequest]) (*connect.ServerStreamForClient[httpbody.HttpBody], error)
 	// Admin Self
 	GetCurrentAdminUser(context.Context, *connect.Request[v1beta1.GetCurrentAdminUserRequest]) (*connect.Response[v1beta1.GetCurrentAdminUserResponse], error)
 	// Returns a list of all sessions for a specific user. Admin access required.
@@ -687,6 +693,12 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("SearchInvoices")),
 			connect.WithClientOptions(opts...),
 		),
+		exportInvoices: connect.NewClient[v1beta1.ExportInvoicesRequest, httpbody.HttpBody](
+			httpClient,
+			baseURL+AdminServiceExportInvoicesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ExportInvoices")),
+			connect.WithClientOptions(opts...),
+		),
 		getCurrentAdminUser: connect.NewClient[v1beta1.GetCurrentAdminUserRequest, v1beta1.GetCurrentAdminUserResponse](
 			httpClient,
 			baseURL+AdminServiceGetCurrentAdminUserProcedure,
@@ -786,6 +798,7 @@ type adminServiceClient struct {
 	updateProspect                           *connect.Client[v1beta1.UpdateProspectRequest, v1beta1.UpdateProspectResponse]
 	deleteProspect                           *connect.Client[v1beta1.DeleteProspectRequest, v1beta1.DeleteProspectResponse]
 	searchInvoices                           *connect.Client[v1beta1.SearchInvoicesRequest, v1beta1.SearchInvoicesResponse]
+	exportInvoices                           *connect.Client[v1beta1.ExportInvoicesRequest, httpbody.HttpBody]
 	getCurrentAdminUser                      *connect.Client[v1beta1.GetCurrentAdminUserRequest, v1beta1.GetCurrentAdminUserResponse]
 	listUserSessions                         *connect.Client[v1beta1.ListUserSessionsRequest, v1beta1.ListUserSessionsResponse]
 	revokeUserSession                        *connect.Client[v1beta1.RevokeUserSessionRequest, v1beta1.RevokeUserSessionResponse]
@@ -1093,6 +1106,11 @@ func (c *adminServiceClient) SearchInvoices(ctx context.Context, req *connect.Re
 	return c.searchInvoices.CallUnary(ctx, req)
 }
 
+// ExportInvoices calls raystack.frontier.v1beta1.AdminService.ExportInvoices.
+func (c *adminServiceClient) ExportInvoices(ctx context.Context, req *connect.Request[v1beta1.ExportInvoicesRequest]) (*connect.ServerStreamForClient[httpbody.HttpBody], error) {
+	return c.exportInvoices.CallServerStream(ctx, req)
+}
+
 // GetCurrentAdminUser calls raystack.frontier.v1beta1.AdminService.GetCurrentAdminUser.
 func (c *adminServiceClient) GetCurrentAdminUser(ctx context.Context, req *connect.Request[v1beta1.GetCurrentAdminUserRequest]) (*connect.Response[v1beta1.GetCurrentAdminUserResponse], error) {
 	return c.getCurrentAdminUser.CallUnary(ctx, req)
@@ -1215,6 +1233,9 @@ type AdminServiceHandler interface {
 	UpdateProspect(context.Context, *connect.Request[v1beta1.UpdateProspectRequest]) (*connect.Response[v1beta1.UpdateProspectResponse], error)
 	DeleteProspect(context.Context, *connect.Request[v1beta1.DeleteProspectRequest]) (*connect.Response[v1beta1.DeleteProspectResponse], error)
 	SearchInvoices(context.Context, *connect.Request[v1beta1.SearchInvoicesRequest]) (*connect.Response[v1beta1.SearchInvoicesResponse], error)
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	ExportInvoices(context.Context, *connect.Request[v1beta1.ExportInvoicesRequest], *connect.ServerStream[httpbody.HttpBody]) error
 	// Admin Self
 	GetCurrentAdminUser(context.Context, *connect.Request[v1beta1.GetCurrentAdminUserRequest]) (*connect.Response[v1beta1.GetCurrentAdminUserResponse], error)
 	// Returns a list of all sessions for a specific user. Admin access required.
@@ -1584,6 +1605,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("SearchInvoices")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceExportInvoicesHandler := connect.NewServerStreamHandler(
+		AdminServiceExportInvoicesProcedure,
+		svc.ExportInvoices,
+		connect.WithSchema(adminServiceMethods.ByName("ExportInvoices")),
+		connect.WithHandlerOptions(opts...),
+	)
 	adminServiceGetCurrentAdminUserHandler := connect.NewUnaryHandler(
 		AdminServiceGetCurrentAdminUserProcedure,
 		svc.GetCurrentAdminUser,
@@ -1738,6 +1765,8 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceDeleteProspectHandler.ServeHTTP(w, r)
 		case AdminServiceSearchInvoicesProcedure:
 			adminServiceSearchInvoicesHandler.ServeHTTP(w, r)
+		case AdminServiceExportInvoicesProcedure:
+			adminServiceExportInvoicesHandler.ServeHTTP(w, r)
 		case AdminServiceGetCurrentAdminUserProcedure:
 			adminServiceGetCurrentAdminUserHandler.ServeHTTP(w, r)
 		case AdminServiceListUserSessionsProcedure:
@@ -1989,6 +2018,10 @@ func (UnimplementedAdminServiceHandler) DeleteProspect(context.Context, *connect
 
 func (UnimplementedAdminServiceHandler) SearchInvoices(context.Context, *connect.Request[v1beta1.SearchInvoicesRequest]) (*connect.Response[v1beta1.SearchInvoicesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raystack.frontier.v1beta1.AdminService.SearchInvoices is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ExportInvoices(context.Context, *connect.Request[v1beta1.ExportInvoicesRequest], *connect.ServerStream[httpbody.HttpBody]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("raystack.frontier.v1beta1.AdminService.ExportInvoices is not implemented"))
 }
 
 func (UnimplementedAdminServiceHandler) GetCurrentAdminUser(context.Context, *connect.Request[v1beta1.GetCurrentAdminUserRequest]) (*connect.Response[v1beta1.GetCurrentAdminUserResponse], error) {
