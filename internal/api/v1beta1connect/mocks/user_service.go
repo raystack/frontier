@@ -174,9 +174,9 @@ func (_c *UserService_Enable_Call) RunAndReturn(run func(context.Context, string
 	return _c
 }
 
-// Export provides a mock function with given fields: ctx
-func (_m *UserService) Export(ctx context.Context) ([]byte, string, error) {
-	ret := _m.Called(ctx)
+// Export provides a mock function with given fields: ctx, query
+func (_m *UserService) Export(ctx context.Context, query *rql.Query) ([]byte, string, error) {
+	ret := _m.Called(ctx, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Export")
@@ -185,25 +185,25 @@ func (_m *UserService) Export(ctx context.Context) ([]byte, string, error) {
 	var r0 []byte
 	var r1 string
 	var r2 error
-	if rf, ok := ret.Get(0).(func(context.Context) ([]byte, string, error)); ok {
-		return rf(ctx)
+	if rf, ok := ret.Get(0).(func(context.Context, *rql.Query) ([]byte, string, error)); ok {
+		return rf(ctx, query)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context) []byte); ok {
-		r0 = rf(ctx)
+	if rf, ok := ret.Get(0).(func(context.Context, *rql.Query) []byte); ok {
+		r0 = rf(ctx, query)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]byte)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context) string); ok {
-		r1 = rf(ctx)
+	if rf, ok := ret.Get(1).(func(context.Context, *rql.Query) string); ok {
+		r1 = rf(ctx, query)
 	} else {
 		r1 = ret.Get(1).(string)
 	}
 
-	if rf, ok := ret.Get(2).(func(context.Context) error); ok {
-		r2 = rf(ctx)
+	if rf, ok := ret.Get(2).(func(context.Context, *rql.Query) error); ok {
+		r2 = rf(ctx, query)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -218,13 +218,14 @@ type UserService_Export_Call struct {
 
 // Export is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *UserService_Expecter) Export(ctx interface{}) *UserService_Export_Call {
-	return &UserService_Export_Call{Call: _e.mock.On("Export", ctx)}
+//   - query *rql.Query
+func (_e *UserService_Expecter) Export(ctx interface{}, query interface{}) *UserService_Export_Call {
+	return &UserService_Export_Call{Call: _e.mock.On("Export", ctx, query)}
 }
 
-func (_c *UserService_Export_Call) Run(run func(ctx context.Context)) *UserService_Export_Call {
+func (_c *UserService_Export_Call) Run(run func(ctx context.Context, query *rql.Query)) *UserService_Export_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context))
+		run(args[0].(context.Context), args[1].(*rql.Query))
 	})
 	return _c
 }
@@ -234,7 +235,7 @@ func (_c *UserService_Export_Call) Return(_a0 []byte, _a1 string, _a2 error) *Us
 	return _c
 }
 
-func (_c *UserService_Export_Call) RunAndReturn(run func(context.Context) ([]byte, string, error)) *UserService_Export_Call {
+func (_c *UserService_Export_Call) RunAndReturn(run func(context.Context, *rql.Query) ([]byte, string, error)) *UserService_Export_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -147,7 +147,7 @@ type UserService interface {
 	Sudo(ctx context.Context, id string, relationName string) error
 	UnSudo(ctx context.Context, id string, relationName string) error
 	Search(ctx context.Context, rql *rql.Query) (user.SearchUserResponse, error)
-	Export(ctx context.Context) ([]byte, string, error)
+	Export(ctx context.Context, query *rql.Query) ([]byte, string, error)
 }
 
 type RelationService interface {
