@@ -79,7 +79,15 @@ export const UserDetailsNavbar = ({
           <Search
             value={search.query}
             onChange={e => search.onChange(e.target.value)}
-            onClear={() => search.onChange("")}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                search.onSubmit?.(e.currentTarget.value);
+              }
+            }}
+            onClear={() => {
+              search.onChange("");
+              search.onSubmit?.("");
+            }}
             placeholder="Search"
             size="small"
             showClearButton
