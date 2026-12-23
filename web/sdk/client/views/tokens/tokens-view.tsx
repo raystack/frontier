@@ -80,7 +80,8 @@ export function TokensView() {
 
   const { isAllowed, isFetching: isPermissionsFetching } =
     useBillingPermission();
-  const { tokenBalance, isTokensLoading, isTokensError } = useTokens();
+  const { tokenBalance, availableTokens, isTokensLoading, isTokensError } =
+    useTokens();
 
   const organizationId = activeOrganization?.id ?? '';
 
@@ -164,7 +165,6 @@ export function TokensView() {
   const creditMin = billingDetails?.creditMin ?? BigInt(0);
   const isPostpaid = creditMin < BigInt(0);
   const creditLimit = -creditMin;
-  const availableTokens = tokenBalance - creditMin;
   const usedTokens = tokenBalance < BigInt(0) ? -tokenBalance : BigInt(0);
   const usedPercent = isPostpaid
     ? Number((usedTokens * BigInt(100)) / creditLimit)

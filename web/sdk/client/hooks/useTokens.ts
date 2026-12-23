@@ -7,6 +7,7 @@ import { toastManager } from '@raystack/apsara';
 
 interface UseTokensReturn {
   tokenBalance: bigint;
+  availableTokens: bigint;
   isTokensLoading: boolean;
   // unlike isTokensLoading, this is also true while an already cached
   // balance is being refetched
@@ -16,7 +17,8 @@ interface UseTokensReturn {
 }
 
 export const useTokens = (): UseTokensReturn => {
-  const { billingAccount } = useFrontier();
+  const { billingAccount, billingDetails, isBillingAccountLoading } =
+    useFrontier();
 
   const {
     data,
@@ -52,9 +54,13 @@ export const useTokens = (): UseTokensReturn => {
     [data?.balance?.amount]
   );
 
+  const availableTokens =
+    tokenBalance - (billingDetails?.creditMin ?? BigInt(0));
+
   return {
     tokenBalance,
-    isTokensLoading,
+    availableTokens,
+    isTokensLoading: isBillingAccountLoading || isTokensLoading,
     isTokensFetching,
     isTokensError,
     fetchTokenBalance: refetch
