@@ -4,17 +4,10 @@ import type {
   SearchOrganizationInvoicesResponse_OrganizationInvoice,
 } from "@raystack/proton/frontier";
 import { formatTimestamp, TimeStamp } from "~/admin/utils/connect-timestamp";
-
-// https://docs.stripe.com/invoicing/overview#invoice-statuses
-const InvoiceStatusesMap = {
-  draft: "Draft",
-  open: "Open",
-  paid: "Paid",
-  void: "Void",
-  uncollectible: "Uncollectible",
-} as const;
-
-type InvoiceStatusKey = keyof typeof InvoiceStatusesMap;
+import {
+  InvoiceStatusesMap,
+  type InvoiceStatusKey,
+} from "~/admin/utils/invoice-statuses";
 
 interface getColumnsOptions {
   groupCountMap: Record<string, Record<string, number>>;

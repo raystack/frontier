@@ -1,8 +1,15 @@
-import { Amount, type DataTableColumnDef, Link, Text } from "@raystack/apsara";
+import { Amount, Button, type DataTableColumnDef, Text } from "@raystack/apsara";
 import type { SearchInvoicesResponse_Invoice } from "@raystack/proton/frontier";
 import { formatTimestamp, TimeStamp } from "~/admin/utils/connect-timestamp";
+import {
+  InvoiceStatusesMap,
+  type InvoiceStatusKey,
+} from "~/admin/utils/invoice-statuses";
+import { capitalize } from "~/utils";
 import { TerminologyEntity } from "../../hooks/useTerminology";
 import styles from "./invoices.module.css";
+
+const FIXED_COLUMN_STYLE = { flex: "0 0 180px", maxWidth: 180 };
 
 interface GetColumnsOptions {
   t: {
@@ -17,7 +24,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
   return [
     {
       accessorKey: "createdAt",
-      header: "Billed on",
+      header: "Billed On",
       classNames: {
         cell: styles["first-column"],
         header: styles["first-column"],
@@ -25,7 +32,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
       filterType: "date",
       enableColumnFilter: true,
       cell: ({ getValue }) => (
-        <Text>{formatTimestamp(getValue() as TimeStamp)}</Text>
+        <Text size="regular">{formatTimestamp(getValue() as TimeStamp)}</Text>
       ),
       enableHiding: true,
       enableSorting: true,
@@ -33,14 +40,16 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
     {
       enableColumnFilter: true,
       accessorKey: "state",
-      filterOptions: ["paid", "open", "draft"].map(value => ({
-        value: value,
-        label: value,
-      })),
+      filterOptions: Object.entries(InvoiceStatusesMap).map(
+        ([value, label]) => ({ value, label }),
+      ),
       filterType: "select",
-      header: "State",
-      cell: ({ row, getValue }) => {
-        return getValue() as string;
+      header: "Status",
+      cell: ({ getValue }) => {
+        const value = getValue() as string;
+        return (
+          InvoiceStatusesMap[value as InvoiceStatusKey] ?? capitalize(value)
+        );
       },
     },
     {
@@ -53,6 +62,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
     {
       header: "Amount",
       accessorKey: "amount",
+      styles: { cell: FIXED_COLUMN_STYLE, header: FIXED_COLUMN_STYLE },
       cell: ({ row, getValue }) => {
         const value = Number(getValue());
         return <Amount value={value} currency={row.original.currency} />;
@@ -61,12 +71,25 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
     {
       accessorKey: "invoiceLink",
       header: "",
-      cell: ({ row, getValue }) => {
+      styles: { cell: FIXED_COLUMN_STYLE, header: FIXED_COLUMN_STYLE },
+      cell: ({ getValue }) => {
         const link = getValue() as string;
         return link ? (
-          <Link href={link} external={true} data-test-id="frontier-admin-invoice-link">
-            Link
-          </Link>
+          <Button
+            variant="text"
+            color="accent"
+            size="small"
+            render={
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-test-id="frontier-admin-invoice-link"
+              />
+            }
+            data-test-id="frontier-admin-invoice-link">
+            View Invoice
+          </Button>
         ) : (
           <Text>-</Text>
         );
