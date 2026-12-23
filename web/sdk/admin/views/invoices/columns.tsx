@@ -10,6 +10,8 @@ import { TerminologyEntity } from "../../hooks/useTerminology";
 import styles from "./invoices.module.css";
 
 const FIXED_COLUMN_STYLE = { flex: "0 0 180px", maxWidth: 180 };
+// One flex basis for Billed On, Status and Organization, so Billed On's 24px side padding doesn't make it wider.
+const FLEX_COLUMN_STYLE = { flex: "1 1 48px" };
 
 interface GetColumnsOptions {
   t: {
@@ -29,6 +31,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
         cell: styles["first-column"],
         header: styles["first-column"],
       },
+      styles: { cell: FLEX_COLUMN_STYLE, header: FLEX_COLUMN_STYLE },
       filterType: "date",
       enableColumnFilter: true,
       cell: ({ getValue }) => (
@@ -45,6 +48,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
       ),
       filterType: "select",
       header: "Status",
+      styles: { cell: FLEX_COLUMN_STYLE, header: FLEX_COLUMN_STYLE },
       cell: ({ getValue }) => {
         const value = getValue() as string;
         return (
@@ -55,6 +59,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
     {
       accessorKey: "orgTitle",
       header: t.organization({ case: "capital" }),
+      styles: { cell: FLEX_COLUMN_STYLE, header: FLEX_COLUMN_STYLE },
       cell: ({ row, getValue }) => {
         return getValue() as string;
       },
@@ -84,6 +89,7 @@ export const getColumns = ({ t }: GetColumnsOptions): DataTableColumnDef<
                 href={link}
                 target="_blank"
                 rel="noopener noreferrer"
+                role="link"
                 data-test-id="frontier-admin-invoice-link"
               />
             }
