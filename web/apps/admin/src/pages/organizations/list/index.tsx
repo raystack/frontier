@@ -6,7 +6,8 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "~/contexts/App";
 import { clients } from "~/connect/clients";
-import { exportCsvFromStream } from "~/utils/helper";
+import { exportCsvFromStream, toExportFileName } from "~/utils/helper";
+import type { RQLExportRequest } from "@raystack/proton/frontier";
 
 const adminClient = clients.admin({ useBinary: true });
 
@@ -32,11 +33,11 @@ export default function OrganizationListPage() {
     [navigate, paths.organizations],
   );
 
-  const onExportCsv = useCallback(async () => {
+  const onExportCsv = useCallback(async (query: RQLExportRequest) => {
     await exportCsvFromStream(
       adminClient.exportOrganizations,
-      {},
-      "organizations.csv",
+      { query },
+      toExportFileName("organizations.csv", query),
     );
   }, []);
 

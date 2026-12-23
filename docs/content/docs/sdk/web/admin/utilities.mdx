@@ -11,6 +11,7 @@ import {
   getGroupCountMapFromFirstPage,
   DEFAULT_PAGE_SIZE,
   transformDataTableQueryToRQLRequest,
+  isQueryEmpty,
 } from "@raystack/frontier/admin";
 ```
 
@@ -123,6 +124,18 @@ const query = transformDataTableQueryToRQLRequest(tableQuery, {
     updatedAt: "updated_at",
   },
 });
+```
+
+---
+
+## `isQueryEmpty`
+
+Returns `true` when a query has no filters and no search. Sort and pagination do not count, because they do not change which rows match. It takes an `RQLRequest` or an `RQLExportRequest`. The export buttons use it to choose between "Export all as CSV" and "Export filtered list as CSV".
+
+### Signature
+
+```tsx
+function isQueryEmpty(query: Pick<RQLRequest, "filters" | "search">): boolean;
 ```
 
 ---

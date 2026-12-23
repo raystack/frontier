@@ -1,6 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { DataTableQuery, DataTableSort } from "@raystack/apsara";
-import type { RQLRequest } from "@raystack/proton/frontier";
+import { create } from "@bufbuild/protobuf";
+import {
+  RQLExportRequestSchema,
+  type RQLExportRequest,
+  type RQLRequest,
+} from "@raystack/proton/frontier";
 
 import { DEFAULT_PAGE_SIZE } from "~/utils/connect-pagination";
 import {
@@ -28,6 +33,7 @@ export interface ServerTableQuery {
   tableQuery: DataTableQuery;
   /** Pass to the RPC. Trails `tableQuery` by `debounceMs`. */
   rqlQuery: RQLRequest;
+  exportQuery: RQLExportRequest;
   /** Pass to DataTable's `onTableQueryChange` prop. */
   // eslint-disable-next-line no-unused-vars -- callback param name is for type documentation
   onTableQueryChange: (query: DataTableQuery) => void;
@@ -78,6 +84,16 @@ export function useServerTableQuery({
 
   const rqlQuery = useDebouncedValue(computedQuery, debounceMs);
 
+  const exportQuery = useMemo(
+    () =>
+      create(RQLExportRequestSchema, {
+        filters: computedQuery.filters,
+        search: computedQuery.search,
+        sort: computedQuery.sort,
+      }),
+    [computedQuery],
+  );
+
   /* Any change to filters, sort or search starts again from the first page. */
   const onTableQueryChange = useCallback((query: DataTableQuery) => {
     setTableQuery({
@@ -87,5 +103,5 @@ export function useServerTableQuery({
     });
   }, []);
 
-  return { tableQuery, rqlQuery, onTableQueryChange };
+  return { tableQuery, rqlQuery, exportQuery, onTableQueryChange };
 }

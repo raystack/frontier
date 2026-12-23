@@ -85,6 +85,10 @@ function transformFilter(
 ): RQLFilter[] {
   const fieldName = fieldNameMapping?.[filter.name] ?? filter.name;
 
+  if (Array.isArray(filter.value) && filter.value.length === 0) {
+    return [];
+  }
+
   if (filter.value instanceof Date) {
     return transformDateFilter(filter, fieldName);
   }

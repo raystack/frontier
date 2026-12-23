@@ -10,6 +10,7 @@ import {
   FrontierServiceQueries,
   SearchOrganizationsResponse_OrganizationResult,
   type Plan,
+  type RQLExportRequest,
   ListPlansRequestSchema,
 } from "@raystack/proton/frontier";
 import { create } from "@bufbuild/protobuf";
@@ -70,8 +71,8 @@ export type OrganizationListViewProps = {
   appName?: string;
   /** Row click → navigate to the org. `slug` for the URL, `orgId` for the lookup. */
   onNavigateToOrg?: (slug: string, orgId: string) => void;
-  /** Callback to export organizations list as CSV. Shown in navbar when provided. */
-  onExportCsv?: () => Promise<void>;
+  /** Callback to export organizations list as CSV. Shown in navbar when provided. Receives the current filters, search and sort. */
+  onExportCsv?: (query: RQLExportRequest) => Promise<void>;
   /** List of allowed organization types for filtering / creation. */
   organizationTypes?: string[];
   /** Base URL of the consumer app, used for generating links. */
@@ -94,6 +95,7 @@ export const OrganizationListView = ({
   const {
     tableQuery,
     rqlQuery: query,
+    exportQuery,
     onTableQueryChange,
   } = useServerTableQuery({
     defaultSort: DEFAULT_SORT,
@@ -224,6 +226,7 @@ export const OrganizationListView = ({
           <OrganizationsNavabar
             searchQuery={tableQuery.search}
             openCreatePanel={openCreateOrgPanel}
+            exportQuery={exportQuery}
             onExportCsv={onExportCsv}
           />
           <DataTable.Toolbar />

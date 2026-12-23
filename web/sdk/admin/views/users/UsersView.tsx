@@ -1,3 +1,4 @@
+import type { RQLExportRequest } from "@raystack/proton/frontier";
 import { UsersList } from "./list/list";
 import { UserDetailsView } from "./details/user-details";
 import { getActiveTab, type UserTab, useDefaultUserTabs } from "./details/tabs";
@@ -7,8 +8,8 @@ export type UsersViewProps = {
   selectedUserId?: string;
   /** Called when the detail view is closed. Use to navigate back to the users list. */
   onCloseDetail?: () => void;
-  /** Callback to export users list as CSV. Shown in navbar when provided. */
-  onExportUsers?: () => Promise<void>;
+  /** Callback to export users list as CSV. Shown in navbar when provided. Receives the current filters, search and sort. */
+  onExportUsers?: (query: RQLExportRequest) => Promise<void>;
   /** Called when a user row is clicked. Use to navigate to the user detail page. */
   onNavigateToUser?: (userId: string) => void;
   currentPath?: string;

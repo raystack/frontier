@@ -2,18 +2,18 @@ import { AuditLogsView } from "@raystack/frontier/admin";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { clients } from "~/connect/clients";
-import { exportCsvFromStream } from "~/utils/helper";
-import type { RQLExportRequest, RQLRequest } from "@raystack/proton/frontier";
+import { exportCsvFromStream, toExportFileName } from "~/utils/helper";
+import type { RQLExportRequest } from "@raystack/proton/frontier";
 
 const adminClient = clients.admin({ useBinary: true });
 
 export default function AuditLogsPage() {
   const navigate = useNavigate();
-  const onExportCsv = useCallback(async (query: RQLRequest) => {
+  const onExportCsv = useCallback(async (query: RQLExportRequest) => {
     await exportCsvFromStream(
       adminClient.exportAuditRecords,
-      { query: query as unknown as RQLExportRequest },
-      "audit-logs.csv",
+      { query },
+      toExportFileName("audit-logs.csv", query),
     );
   }, []);
   const onNavigate = useCallback(

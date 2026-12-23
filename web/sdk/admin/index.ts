@@ -53,6 +53,7 @@ export {
   transformDataTableQueryToRQLRequest,
   type TransformOptions,
 } from "~/utils/transform-query";
+export { isQueryEmpty } from "./utils/query";
 export {
   type Config,
   type AdminTerminologyConfig,

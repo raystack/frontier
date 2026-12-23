@@ -10,7 +10,10 @@ import styles from "./invoices.module.css";
 import { InvoicesIcon } from "../../assets/icons/InvoicesIcon";
 import { getColumns } from "./columns";
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import { AdminServiceQueries } from "@raystack/proton/frontier";
+import {
+  AdminServiceQueries,
+  type RQLExportRequest,
+} from "@raystack/proton/frontier";
 import {
   getConnectNextPageParam,
 } from "~/utils/connect-pagination";
@@ -39,13 +42,18 @@ const DEFAULT_SORT: DataTableSort = { name: "createdAt", order: "desc" };
 export type InvoicesViewProps = {
   /** App name displayed in the page title. */
   appName?: string;
+  onExportCsv?: (query: RQLExportRequest) => Promise<void>;
 };
 
-export default function InvoicesView({ appName }: InvoicesViewProps = {}) {
+export default function InvoicesView({
+  appName,
+  onExportCsv,
+}: InvoicesViewProps = {}) {
   const t = useTerminology();
   const {
     tableQuery,
     rqlQuery: query,
+    exportQuery,
     onTableQueryChange,
   } = useServerTableQuery({
     defaultSort: DEFAULT_SORT,
@@ -125,7 +133,11 @@ export default function InvoicesView({ appName }: InvoicesViewProps = {}) {
         mode="server"
         onLoadMore={handleLoadMore}>
         <Flex direction="column" style={{ width: "100%" }}>
-          <InvoicesNavabar searchQuery={tableQuery.search || ""} />
+          <InvoicesNavabar
+            searchQuery={tableQuery.search || ""}
+            exportQuery={exportQuery}
+            onExportCsv={onExportCsv}
+          />
           <DataTable.Toolbar />
           <DataTable.VirtualizedContent
             classNames={{

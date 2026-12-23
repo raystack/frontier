@@ -4,22 +4,23 @@ import {
   Text,
   Separator,
   IconButton,
-  Spinner,
 } from "@raystack/apsara";
 import styles from "../../../components/navbar.module.css";
-import { DownloadIcon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import type { RQLExportRequest } from "@raystack/proton/frontier";
 import UserIcon from "../../../assets/icons/UsersIcon";
 import React, { useState } from "react";
 import { InviteUser } from "./invite-users";
+import { ExportCsvButton } from "../../../components/ExportCsvButton";
 
 interface NavbarProps {
   searchQuery?: string;
-  onExportUsers?: () => Promise<void>;
+  exportQuery: RQLExportRequest;
+  onExportUsers?: (query: RQLExportRequest) => Promise<void>;
 }
 
-const Navbar = ({ searchQuery, onExportUsers }: NavbarProps) => {
+const Navbar = ({ searchQuery, exportQuery, onExportUsers }: NavbarProps) => {
   const [showSearch, setShowSearch] = useState(searchQuery ? true : false);
-  const [isDownloading, setIsDownloading] = useState(false);
 
   function toggleSearch() {
     setShowSearch((prev) => !prev);
@@ -29,18 +30,6 @@ const Navbar = ({ searchQuery, onExportUsers }: NavbarProps) => {
     const value = e.target.value;
     if (!value) {
       setShowSearch(false);
-    }
-  }
-
-  async function onDownloadClick() {
-    if (!onExportUsers) return;
-    try {
-      setIsDownloading(true);
-      await onExportUsers();
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsDownloading(false);
     }
   }
 
@@ -74,15 +63,13 @@ const Navbar = ({ searchQuery, onExportUsers }: NavbarProps) => {
             </IconButton>
           </>
         )}
-        <IconButton
-          size={3}
-          aria-label="Download"
-          data-test-id="admin-download-users-list-btn"
-          onClick={onDownloadClick}
-          disabled={isDownloading || !onExportUsers}
-        >
-          {isDownloading ? <Spinner /> : <DownloadIcon />}
-        </IconButton>
+        {onExportUsers && (
+          <ExportCsvButton
+            query={exportQuery}
+            onExport={onExportUsers}
+            data-test-id="admin-download-users-list-btn"
+          />
+        )}
       </Flex>
     </nav>
   );

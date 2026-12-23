@@ -1,5 +1,9 @@
 import type { TableColumnMetadata } from '~/types/types';
-import { BillingAccount_Address } from '@raystack/proton/frontier';
+import {
+  BillingAccount_Address,
+  type RQLExportRequest
+} from '@raystack/proton/frontier';
+import { isQueryEmpty } from '@raystack/frontier/admin';
 
 const currencySymbolMap: Record<string, string> = {
   usd: '$',
@@ -98,6 +102,11 @@ export const exportCsvFromStream = async <T>(
   const blob = new Blob(chunks as BlobPart[], { type: 'text/csv' });
   downloadFile(blob, filename);
 };
+
+export const toExportFileName = (fileName: string, query: RQLExportRequest) =>
+  isQueryEmpty(query)
+    ? fileName
+    : fileName.replace(/(\.csv)?$/i, '-filtered$1');
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000' as const;
 /**
