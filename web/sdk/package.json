@@ -104,7 +104,7 @@
     "@raystack/proton": "0.1.0-b9ae73f8404d6c0f54e1a39495c42486b7bd87de",
     "@tanstack/react-query": "^5.90.2",
     "@tanstack/react-router": "^1.168.3",
-    "axios": "^1.9.0",
+    "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "dayjs": "^1.11.13",
     "lodash": "^4.17.21",
