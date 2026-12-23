@@ -255,6 +255,7 @@ type InvoiceService interface {
 	GetUpcoming(ctx context.Context, customerID string) (invoice.Invoice, error)
 	TriggerCreditOverdraftInvoices(ctx context.Context) error
 	SearchInvoices(ctx context.Context, rqlQuery *rql.Query) ([]invoice.InvoiceWithOrganization, error)
+	ExportInvoices(ctx context.Context, rqlQuery *rql.Query) ([]byte, string, error)
 }
 
 type OrgInvoicesService interface {

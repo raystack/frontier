@@ -12,6 +12,7 @@ import (
 	"github.com/raystack/frontier/pkg/utils"
 	frontierv1beta1 "github.com/raystack/frontier/proto/v1beta1"
 	"github.com/raystack/salt/rql"
+	"google.golang.org/genproto/googleapis/api/httpbody"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -189,6 +190,28 @@ func (h *ConnectHandler) SearchInvoices(ctx context.Context, request *connect.Re
 			Limit:  uint32(rqlQuery.Limit),
 		},
 	}), nil
+}
+
+func (h *ConnectHandler) ExportInvoices(ctx context.Context, request *connect.Request[frontierv1beta1.ExportInvoicesRequest], stream *connect.ServerStream[httpbody.HttpBody]) error {
+	rqlQuery, err := utils.TransformExportProtoToRQL(request.Msg.GetQuery(), invoice.InvoiceWithOrganization{})
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to read rql query: %v", err))
+	}
+
+	err = rql.ValidateQuery(rqlQuery, invoice.InvoiceWithOrganization{})
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("failed to validate rql query: %v", err))
+	}
+
+	invoicesData, contentType, err := h.invoiceService.ExportInvoices(ctx, rqlQuery)
+	if err != nil {
+		if errors.Is(err, invoice.ErrBadInput) {
+			return connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return mapBillingError(ctx, fmt.Errorf("ExportInvoices.ExportInvoices: %w", err))
+	}
+
+	return streamBytesInChunks(invoicesData, contentType, stream)
 }
 
 func transformInvoiceToSearchPB(v invoice.InvoiceWithOrganization) *frontierv1beta1.SearchInvoicesResponse_Invoice {
